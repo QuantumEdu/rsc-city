@@ -5,7 +5,7 @@ import { STATUS_LABEL, timeAgo } from './kit.js';
 import { agentName } from './ui.js';
 import { tagChip } from './tags.js';
 import { openShell, api } from './modals.js';
-import { logo, PROVIDERS } from './providers.js';
+import { logo, PROVIDERS, watchOnly } from './providers.js';
 import { askInstall } from './install.js';
 import { COLUMNS, boardOf, queueOf } from './tasks.js';
 import { say, tn, ts } from './i18n.js';
@@ -49,6 +49,7 @@ export function openBoardModal(project, { demo, where, onAgent, onNewAgent, onTa
   }
   async function give(id, agent, provider = 'claude') {
     closePicker();
+    if (agent && watchOnly(agent.provider)) return toast(say('{name} can only be watched for now', { name: agentName(agent.id) }), 'help'); // a watched agent never runs the task: it would sit in its queue forever
     const r = await act('start', { id, agentId: agent?.id, provider: agent?.provider || provider, mode: 'auto', ...prefs(agent?.provider || provider) }, () => give(id, agent, provider));
     if (r) toast(!agent ? say('A new agent is coming for this task') : (r.state || (free(agent) ? 'doing' : 'queued')) === 'queued' ? say("In {name}'s queue: it starts when {name} finishes", { name: agentName(agent.id) }) : say('{name} is on it', { name: agentName(agent.id) }), 'done');
   }
@@ -92,7 +93,7 @@ export function openBoardModal(project, { demo, where, onAgent, onNewAgent, onTa
   function closePicker() { picker?.remove(); picker = null; }
   function pick(id, anchor) {
     closePicker();
-    const ok = [...p.agents].sort((a, b) => free(b) - free(a) || queueOf(p, a.id).length - queueOf(p, b.id).length), r = anchor.getBoundingClientRect();
+    const ok = [...p.agents].filter((a) => !watchOnly(a.provider)).sort((a, b) => free(b) - free(a) || queueOf(p, a.id).length - queueOf(p, b.id).length), r = anchor.getBoundingClientRect();
     picker = document.createElement('div');
     picker.className = 'tagpop bpick';
     picker.innerHTML = `<h5>${say('Who gets it?')}</h5>

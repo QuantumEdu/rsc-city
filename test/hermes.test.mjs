@@ -15,14 +15,16 @@ fs.mkdirSync(hermes, { recursive: true });
 Object.assign(process.env, { RSC_CITY_CLAUDE_DIR: path.join(tmp, 'claude'), RSC_CITY_CODEX_DIR: path.join(tmp, 'codex'), RSC_CITY_ANTIGRAVITY_DIR: path.join(tmp, 'gemini'), RSC_CITY_HERMES_DIR: hermes, RSC_CITY_HOME: path.join(tmp, 'home') });
 const { DatabaseSync } = await import('node:sqlite');
 const { hermesState, collect } = await import('../server/collect.mjs');
+const { sessionsSince } = await import('../server/hermes.mjs');
 const { history, detail, stampOf } = await import('../server/history.mjs');
 const { send } = await import('../server/agents.mjs');
 after(() => { for (const d of [tmp, project]) fs.rmSync(d, { recursive: true, force: true }); });
 
 // the database, with the shape Hermes writes: its sessions and their messages
 const at = (sec) => (Date.now() - sec * 1000) / 1000;
-function makeDb(file, sessions, messages) {
+function makeDb(file, sessions, messages, wal = false) {
   const db = new DatabaseSync(file);
+  if (wal) db.exec('PRAGMA journal_mode=wal'); // and closing it checkpoints the log away, as Hermes does
   db.exec(`create table sessions (id TEXT PRIMARY KEY, source TEXT, model TEXT, cwd TEXT, git_branch TEXT, title TEXT, parent_session_id TEXT,
     started_at REAL, ended_at REAL, end_reason TEXT, last_activity_at REAL, message_count INTEGER, hidden INTEGER DEFAULT 0, archived INTEGER DEFAULT 0)`);
   db.exec(`create table messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT, content TEXT, tool_call_id TEXT, tool_calls TEXT,
@@ -64,6 +66,9 @@ makeDb(path.join(hermes, 'state.db'), [
 fs.mkdirSync(path.join(hermes, 'profiles', 'work'), { recursive: true });
 makeDb(path.join(hermes, 'profiles', 'work', 'state.db'), [{ id: 'prof-1', cwd: project, title: 'From a profile', started: 600, last: 100 }],
   [{ session: 'prof-1', role: 'assistant', content: 'Profile done.', at: 100 }]);
+fs.mkdirSync(path.join(hermes, 'profiles', 'wal'), { recursive: true });
+makeDb(path.join(hermes, 'profiles', 'wal', 'state.db'), [{ id: 'wal-1', cwd: project, title: 'Closed clean in WAL', started: 600, last: 25 }],
+  [{ session: 'wal-1', role: 'assistant', content: 'All done.', at: 25 }], true);
 
 const state = (...rows) => { const { status, activity } = hermesState(rows, {}); return `${status} · ${activity}`; };
 const hc = (id, name, args) => ({ id, name, args }); // a call as the reader hands it over
@@ -126,10 +131,29 @@ test('the conversation, by pages, and a step opened', async () => {
   assert.ok(await stampOf('hermes', 'work-1'));
 });
 
+test('the WAL database that closed clean is read in place, never copied', async () => {
+  const walFile = path.join(hermes, 'profiles', 'wal', 'state.db');
+  assert.equal(fs.existsSync(walFile + '-wal'), false, 'it closed clean: its log was checkpointed away');
+  const real = process.env.TMPDIR;
+  process.env.TMPDIR = path.join(tmp, 'no-such-folder'); // any copy to the temporary folder becomes impossible
+  try {
+    const rows = await sessionsSince(Date.now() - 3 * 86400e3);
+    assert.ok(rows.some((r) => r.id === 'wal-1'), 'its session is read from the file itself: a gigabyte-sized database is never copied to be watched');
+  } finally { if (real === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = real; }
+});
+
 test('watch only: writing to one of them says so', () => {
   const evs = [];
   send({ provider: 'hermes', id: 'work-1', cwd: project, text: 'hello' }, (e) => evs.push(e), () => {});
   assert.deepEqual(evs.map((e) => e.type), ['error', 'end']);
   assert.equal(evs[0].text, 'Hermes agents can only be watched for now');
   assert.equal(evs[1].code, 1);
+});
+
+test('watch only: the city never offers work to a watched agent', async () => {
+  const { watchOnly, PROVIDERS } = await import('../src/providers.js');
+  assert.equal(watchOnly('hermes'), true);
+  assert.equal(watchOnly('claude'), false);
+  assert.equal(watchOnly(undefined), false, 'no provider means Claude Code, the one that can be worked');
+  assert.deepEqual(Object.entries(PROVIDERS).filter(([, x]) => x.watchOnly).map(([k]) => k), ['hermes'], 'and it is the only one');
 });

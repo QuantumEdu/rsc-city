@@ -5,6 +5,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 const HOME = os.homedir();
 const OTHER = process.env.RSC_CITY_HERMES_DIR; // for the tests: nothing of yours is read
@@ -40,23 +41,27 @@ async function quiet(file) {
   return b[18] !== 2 || (!!stat(file + '-wal') && !!stat(file + '-shm'));
 }
 const lit = (a) => (typeof a === 'number' ? String(a) : `'${String(a).replace(/'/g, "''")}'`);
-async function query(file, sql, args, ours = false) { // ours: a copy, which can be written
+const immutableUri = (file) => `${pathToFileURL(file).href}?immutable=1`; // SQLite reads it as it is: nothing is created next to it, nothing is copied
+async function query(file, sql, args, opts = {}) { // immutable: closed and read as it is; writable: a copy of ours, which can be written
   const Db = await sqlite();
-  if (Db) { const db = new Db(file, ours ? {} : { readOnly: true }); try { return db.prepare(sql).all(...args); } finally { db.close(); } }
+  const target = opts.immutable ? immutableUri(file) : file;
+  if (Db) { const db = new Db(target, opts.writable ? {} : { readOnly: true }); try { return db.prepare(sql).all(...args); } finally { db.close(); } }
   let i = 0; const text = sql.replace(/\?/g, () => lit(args[i++]));
-  const out = await new Promise((ok, ko) => { execFile('sqlite3', [...(ours ? [] : ['-readonly']), '-json', file, text], { timeout: 4000, maxBuffer: 32e6 }, (e, o) => (e ? ko(e) : ok(o))); });
+  const out = await new Promise((ok, ko) => { execFile('sqlite3', [...(opts.writable ? [] : ['-readonly']), '-json', target, text], { timeout: 4000, maxBuffer: 32e6 }, (e, o) => (e ? ko(e) : ok(o))); });
   return out.trim() ? JSON.parse(out) : [];
 }
-// the agent writes while the city reads: when a read-only open is refused, a copy in the temporary folder says the same
+// reading never leaves anything next to the database, and never copies it whole: a clean WAL close is read
+// immutable, and only a log that was not checkpointed away justifies the copy in the temporary folder
 async function read(file, sql, args) {
-  if (await quiet(file)) try { return await query(file, sql, args); } catch { /* the copy, then */ }
+  if (await quiet(file)) try { return await query(file, sql, args); } catch { /* the copy below, then */ }
+  if (!stat(file + '-wal')) { try { return await query(file, sql, args, { immutable: true }); } catch { return []; } } // closed clean: fail fast, never gigabytes
   const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'rsc-city-hermes-')).catch(() => null);
   if (!tmp) return [];
   try {
     const copy = path.join(tmp, 's.db');
     await fsp.copyFile(file, copy);
     const wal = stat(file + '-wal'); if (wal) await fsp.copyFile(file + '-wal', copy + '-wal');
-    return await query(copy, sql, args, true);
+    return await query(copy, sql, args, { writable: true });
   } catch { return []; } finally { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); }
 }
 

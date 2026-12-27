@@ -400,6 +400,7 @@ export default {
     'Ouch!': '¡Ay!',
     '{name} is waiting for your answer: open its chat and reply': '{name} espera tu respuesta: ábrelo y contéstale',
     '{name} is back to work': '{name} vuelve al trabajo',
+    '{name} can only be watched for now': '{name} por ahora solo se puede mirar',
     'I could not send it the message: {why}': 'No he podido mandarle el mensaje: {why}',
     '{name} is back from the dead': '{name} ha resucitado',
     '{name} is gone': '{name} eliminado',

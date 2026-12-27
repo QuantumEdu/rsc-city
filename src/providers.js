@@ -7,3 +7,5 @@ export const PROVIDERS = {
 };
 export const providerOf = (p) => PROVIDERS[p] || PROVIDERS.claude;
 export const logo = (p) => providerOf(p).logo;
+// a watched program is only read: its agents are never offered work, launched, or whipped into "working"
+export const watchOnly = (p) => !!PROVIDERS[p || 'claude']?.watchOnly;
