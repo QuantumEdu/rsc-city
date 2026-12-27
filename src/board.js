@@ -96,7 +96,7 @@ export function openBoardModal(project, { demo, where, onAgent, onNewAgent, onTa
     picker = document.createElement('div');
     picker.className = 'tagpop bpick';
     picker.innerHTML = `<h5>${say('Who gets it?')}</h5>
-      ${Object.entries(PROVIDERS).map(([k, x]) => `<button data-new="${k}"><img src="${x.logo}" alt=""><b>${say('New agent')}</b><small>${x.name}</small></button>`).join('')}
+      ${Object.entries(PROVIDERS).filter(([, x]) => !x.watchOnly).map(([k, x]) => `<button data-new="${k}"><img src="${x.logo}" alt=""><b>${say('New agent')}</b><small>${x.name}</small></button>`).join('')}
       ${ok.map((a) => `<button data-who="${esc(a.id)}"><img src="${logo(a.provider)}" alt=""><b>${esc(agentName(a.id))}</b>${tagChip(a.tag)}<small>${esc(turn(a))}</small></button>`).join('')}
       <p>${say('Whoever is free starts as soon as you choose. Whoever is busy takes it when they finish, in the same conversation.')}</p>`;
     m.appendChild(picker);
