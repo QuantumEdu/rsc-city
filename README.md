@@ -413,7 +413,7 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 
 **Office mode.** `npx rsc-city --office` starts the city for work: without play mode, the Wasteland, the whip or the gun, and without
 their buttons and keys. The chat, the board, the brain, the projects and the bin are the same, and whoever is free still goes to the
-café, the court or the skatepark. It is chosen when starting, not in the page. It is not a lock: whoever starts the city can leave it out.
+café, the court or the skatepark. The city ends at the street around the HQ and the houses, with no districts beyond. It is chosen when starting, not in the page. It is not a lock: whoever starts the city can leave it out.
 
 **In the address**, and you can combine them: `http://localhost:4317/?demo&style=mars&hour=22`
 

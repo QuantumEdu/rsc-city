@@ -412,7 +412,7 @@ Pulsa `G` y apareces en la puerta. Entras andando, recorres las zonas y, junto a
 
 **Modo oficina.** `npx rsc-city --office` arranca la ciudad para trabajar: sin modo juego, Páramo, látigo ni pistola, y sin sus
 botones ni sus teclas. El chat, el tablón, el cerebro, los proyectos y la papelera son los mismos, y quien está libre sigue yendo al
-café, a la cancha o al skatepark. Se elige al arrancar, no en la página. No es un candado: quien arranca la ciudad puede no ponerlo.
+café, a la cancha o al skatepark. La ciudad acaba en la calle que rodea la sede y las casas, sin barrios alrededor. Se elige al arrancar, no en la página. No es un candado: quien arranca la ciudad puede no ponerlo.
 
 **En la dirección**, y se pueden combinar: `http://localhost:4317/?demo&style=mars&hour=22`
 
