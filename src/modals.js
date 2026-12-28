@@ -3,6 +3,7 @@ import { icon } from './icons.js';
 import { markdown } from './markdown.js';
 import { logo, PROVIDERS } from './providers.js';
 import { askInstall } from './install.js';
+import { accountChip, accountWarning, fromAnother, mayWrite, newChip } from './accounts.js';
 import { chatLog, picsLabel } from './chatlog.js';
 import { fileShelf, filesIn, remember, forgetAll, takeAll, isMine } from './attach.js';
 import { STATUS_LABEL, timeAgo } from './kit.js';
@@ -37,6 +38,9 @@ export async function api(path, body, { retried = false, signal } = {}) {
   if (!res.ok) { const why = await res.json().catch(() => ({})); throw Object.assign(new Error(ts(why.error) || res.statusText), { missing: why.missing }); }
   return res;
 }
+
+// how a message would get to an agent now: to an open window of yours, or to a new process
+export const wayOf = async (agent) => (await (await api(`/api/agent?live=1&provider=${agent.provider}&id=${encodeURIComponent(agent.id)}`)).json()).way;
 
 // ---------- common frame ----------
 let current = null;
@@ -101,7 +105,7 @@ const demoStep = ({ id }) => ({ asked: [], files: [], output: [], done: true, ..
   'demo-test': { asked: [{ kind: 'command', text: 'npm test' }], output: [{ text: '# tests 24\n# pass 24\n# fail 0' }] },
 }[id]) });
 
-export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onDeleted, onBusy, onTag, onCreated, toast } = {}) {
+export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onDeleted, onBusy, onTag, onCreated, onStarted, toast } = {}) {
   // agent can be null: a new agent in the project
   const isNew = !agent;
   let provider = agent?.provider || 'claude';
@@ -126,8 +130,8 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     <header class="mhead">
       <img class="mlogo" src="${logo(provider)}" alt="">
       <div class="mtitle">
-        <div class="mname"><b>${esc(name)}</b>${agent ? `<button class="tagedit" title="${say('Change what it works on')}">${tagHtml()}</button><span class="pill ${agent.status}">${STATUS_LABEL[agent.status]}</span>` : `
-          <span class="seg">${Object.entries(PROVIDERS).map(([k, x]) => `<button data-p="${k}"${k === provider ? ' class="on"' : ''}>${x.name}</button>`).join('')}</span>`}</div>
+        <div class="mname"><b>${esc(name)}</b>${agent ? `<button class="tagedit" title="${say('Change what it works on')}">${tagHtml()}</button>${accountChip(agent.account)}<span class="pill ${agent.status}">${STATUS_LABEL[agent.status]}</span>` : `
+          <span class="seg">${Object.entries(PROVIDERS).map(([k, x]) => `<button data-p="${k}"${k === provider ? ' class="on"' : ''}>${x.name}</button>`).join('')}</span><span class="newacc">${newChip(provider)}</span>`}</div>
         <div class="msub">${esc(agent?.title || agent?.prompt || say('Start a new session in this project'))}</div>
         <div class="mpath">${esc(project.name)} · ${esc(agent?.cwd || project.path)}${agent?.branch ? ` · ${icon('branch', { size: 11 })} ${esc(agent.branch)}` : ''}</div>
       </div>
@@ -250,6 +254,9 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
   // it is halfway through something in a window of its own: working, or waiting for your permission
   const inTheMiddle = () => !!agent && !fresh && sessionId === agent.id && !info?.running && (info?.status ? info.status === 'working' || !!info.asks : agent.status === 'working');
 
+  // it goes on with a session of another account, and not with a new one or a copy the city made
+  const another = () => !fresh && fromAnother(agent) && sessionId === agent.id;
+
   function warn() {
     const mode = $('.mode').value;
     const w = [], way = fresh || demo ? '' : info?.way;
@@ -267,6 +274,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       $('.connect')?.addEventListener('click', connect);
     }
     if (inWindow) { $('.cwarn').innerHTML = ''; $('.ctx').textContent = say('session {id}', { id: sessionId.slice(0, 8) }); return; }
+    if (another()) w.push(accountWarning(agent));
     if (/bypass/i.test(mode)) w.push(say('Bypass: the agent can run and write without asking for permission.'));
     if (inTheMiddle()) w.push(provider === 'claude' ? say('It is working in another terminal: your message goes to a copy of the session (fork) so as not to get in its way.') : say('It is working in another terminal: wait for it to finish or clear the context.'));
     if (mode === 'plan') w.push(say('Plan mode: it proposes, it touches no files.'));
@@ -362,6 +370,10 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     const text = input.value.trim();
     if ((!text && !shelf.count) || busy) return;
     if (info?.missing) { install(sendMsg); return; }
+    if (another()) {
+      if (!(await mayWrite(agent, { way: () => (demo ? '' : info?.way) }))) { if (m.isConnected) input.focus(); return; }
+      if (busy || !m.isConnected) return; // while it asked, it started working or you closed the chat
+    }
     input.value = '';
     const mine = { text, files: shelf.take() }; // if it does not get there, it comes back whole
     stopMic();
@@ -379,6 +391,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       else if (ev.type === 'init') {
         if (ev.sessionId && ev.sessionId !== sessionId) {
           sessionId = ev.sessionId;
+          if (provider === 'claude') onStarted?.();
           if (isNew && m.querySelector('.newtag')) { tag = tagInput.value.trim(); onCreated?.(sessionId, tag); m.querySelector('.newtag').remove(); m.querySelector('.mname > b').innerHTML = `${esc(agentName(sessionId))} ${tagChip(tag)}`; }
           if (fresh) keep(`<span>${say('New session')} <code>${esc(ev.sessionId.slice(0, 8))}</code>${ev.model ? ` · ${esc(ev.model)}` : ''}</span>`, 'divider');
         }
@@ -544,6 +557,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     provider = b.dataset.p;
     m.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b));
     $('.mlogo').src = logo(provider);
+    $('.newacc').innerHTML = newChip(provider);
     load();
   });
   $('.sendhome')?.addEventListener('click', () => { onSendHome(agent.id); closeModal(); });
