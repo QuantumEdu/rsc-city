@@ -8,10 +8,10 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
-import { isHidden, tagOf, sessionInfo } from './state.mjs';
+import { isHidden, tagOf, nameOf, sessionInfo } from './state.mjs';
 import { linesOfCode } from './code.mjs';
 import { brainSummary } from './brain.mjs';
-import { copyOf, workingCopy } from './copies.mjs';
+import { copyOf, repoOfGone, workingCopy } from './copies.mjs';
 import { asksOutside, markWaiting } from './live.mjs';
 import { ANTIGRAVITY_DIR, conversations, summaryOf, kindOf, callsOf, asClaude, asksYou, requestOf, failedStep } from './antigravity.mjs';
 
@@ -95,13 +95,14 @@ function asOpened(cwd, main) {
   for (let p = path.dirname(cwd); p !== '/' && p !== HOME && p !== path.dirname(p); p = path.dirname(p)) { try { if (fs.realpathSync(p) === main) return p; } catch { /* not there */ } }
   return main;
 }
-export function projectRoot(cwd) {
+// url: the address of its repository, if the session says it
+export function projectRoot(cwd, url) {
   if (!cwd) return null;
   if (rootCache.has(cwd)) return rootCache.get(cwd);
   const own = copyOf(cwd)?.main; // a working copy, wherever it is, belongs to its repository
   if (own) return keepRoot(cwd, asOpened(cwd, own));
   let root = null;
-  for (let cur = cwd; cur && cur !== '/' && cur !== HOME; cur = path.dirname(cur)) {
+  for (let cur = cwd; cur && cur !== HOME && cur !== path.dirname(cur); cur = path.dirname(cur)) { // the top is its own parent: '/' here, 'C:\\' on Windows
     if (fs.existsSync(path.join(cur, '.git'))) { root = cur; break; }
   }
   // no repository there any more, or one of another kind (a submodule, the copy of a bare one): the name of the folder says whose it is
@@ -111,14 +112,14 @@ export function projectRoot(cwd) {
       const i = p.indexOf(marker);
       if (i > 0) p = p.slice(0, i);
     }
-    if (!root || p !== cwd) root = p;
+    if (!root || p !== cwd) root = repoOfGone(p, url) || p;
   }
   return keepRoot(cwd, root);
 }
 
 // the working copy it is in, if it is not the main one
 const lastCopy = new Map(); // session → the copy it was in
-const copyFor = (id, entries, cwd) => { const root = projectRoot(cwd), c = root ? workingCopy(entries, cwd, root, lastCopy.get(id)) : null; lastCopy.set(id, c?.id || ''); return c; };
+const copyFor = (id, entries, cwd, url) => { const root = projectRoot(cwd, url), c = root ? workingCopy(entries, cwd, root, lastCopy.get(id)) : null; lastCopy.set(id, c?.id || ''); return c; };
 
 function ignoredCwd(cwd) {
   if (!cwd) return true;
@@ -401,8 +402,8 @@ async function codexMeta(file) {
     const meta = p ? {
       id: p.id, cwd: p.cwd, timestamp: p.timestamp,
       parent: p.parent_thread_id || p.source?.subagent?.thread_spawn?.parent_thread_id,
-      nick: p.agent_nickname || p.source?.subagent?.thread_spawn?.agent_nickname,
-    } : { id: field('id'), cwd: field('cwd'), timestamp: field('timestamp'), parent: field('parent_thread_id'), nick: field('agent_nickname') };
+      nick: p.agent_nickname || p.source?.subagent?.thread_spawn?.agent_nickname, url: p.git?.repository_url,
+    } : { id: field('id'), cwd: field('cwd'), timestamp: field('timestamp'), parent: field('parent_thread_id'), nick: field('agent_nickname'), url: field('repository_url') };
     // title: the first real message from the person
     for (const l of text.slice(nl + 1).split('\n')) {
       if (!l.includes('"role":"user"') && !l.includes('"user_message"')) continue;
@@ -427,10 +428,10 @@ async function scanCodex(now, fileCache) {
     let cached = fileCache.get(file);
     if (!cached) {
       const meta = await codexMeta(file);
-      cached = { cwd: meta.cwd || '', firstTs: Date.parse(meta.timestamp || '') || st.birthtimeMs, id: meta.id, parent: meta.parent, nick: meta.nick, title: meta.title };
+      cached = { cwd: meta.cwd || '', firstTs: Date.parse(meta.timestamp || '') || st.birthtimeMs, id: meta.id, parent: meta.parent, nick: meta.nick, title: meta.title, url: meta.url };
       fileCache.set(file, cached);
     }
-    projectsActivity.push({ cwd: cached.cwd, bytes: st.size, firstTs: cached.firstTs, lastTs: st.mtimeMs });
+    projectsActivity.push({ cwd: cached.cwd, url: cached.url, bytes: st.size, firstTs: cached.firstTs, lastTs: st.mtimeMs });
     if (now - st.mtimeMs > RULES.showWindowMs) continue;
     const tail = await readTail(file), s = codexState(tail);
     const id = cached.id || path.basename(file, '.jsonl').slice(-36);
@@ -441,8 +442,8 @@ async function scanCodex(now, fileCache) {
     }
     const title = s.title || cached.title;
     sessions.push({
-      id, provider: 'codex', cwd: s.cwd || cached.cwd,
-      title, prompt: title, branch: '', copy: copyFor(id, tail, s.cwd || cached.cwd), model: s.model, rawStatus: s.status, pending: s.pending, asks: s.asks, file,
+      id, provider: 'codex', cwd: s.cwd || cached.cwd, url: cached.url,
+      title, prompt: title, branch: '', copy: copyFor(id, tail, s.cwd || cached.cwd, cached.url), model: s.model, rawStatus: s.status, pending: s.pending, asks: s.asks, file,
       activity: s.activity, said: s.said, startedAt: cached.firstTs, lastActivity: st.mtimeMs, subagents: [],
     });
   }
@@ -532,11 +533,18 @@ async function scanAgy(now, fileCache) {
     if (now - st.mtimeMs > RULES.showWindowMs) return;
     const tail = await readTail(file), s = agyState(tail, now - st.mtimeMs), cwd = known || s.cwd;
     if (!known && s.cwd) cached.cwd = s.cwd;
+    // The CLI can leave the transcript at the tool call until you answer.
+    // Only a current summary can turn a running step into a permission request.
+    if (row?.waiting && !row.killed && row.at >= st.mtimeMs - 1000 && s.status === 'working' && s.pending) {
+      s.activity = 'Needs your permission'; // the flag is per conversation, not per tool
+      s.status = 'help';
+      s.pending = false;
+    }
     // its database knows that it stopped, when the log does not say so
     if (row?.killed && /^Needs your permission/.test(s.activity)) s.status = 'working';
     if (s.status === 'working' && (row?.killed || (row?.idle && row.at >= st.mtimeMs - 1000 && now - st.mtimeMs > 5000))) Object.assign(s, { status: 'idle', activity: 'Interrupted', pending: false });
     if (row?.parent) {
-      const waits = s.status === 'help' && /^Needs your permission/.test(s.activity) && !row.idle;
+      const waits = s.status === 'help' && /^Needs your permission/.test(s.activity) && (!row.idle || row.waiting);
       if (waits ? now - st.mtimeMs <= RULES.pendingToolMs : now - st.mtimeMs <= RULES.subagentLiveMs && s.status === 'working') subs.push({ parent: row.parent, id, nick: '', activity: s.activity, lastActivity: st.mtimeMs, waits });
       return;
     }
@@ -582,25 +590,25 @@ export async function collect() {
   const none = { sessions: [], projectsActivity: [] };
   const [c, x, g] = await Promise.all([scanClaude(now, fileCache), scanCodex(now, fileCache), scanAgy(now, fileCache).catch(() => none)]);
   const projects = new Map();
-  const touch = (cwd) => {
+  const touch = (cwd, url) => {
     if (ignoredCwd(cwd)) return null;
-    const root = projectRoot(cwd);
+    const root = projectRoot(cwd, url);
     if (!root || ignoredCwd(root)) return null;
     if (!projects.has(root)) {
-      projects.set(root, { id: root, name: path.basename(root), path: root, bytes: 0, sessions: 0, lastActivity: 0, agents: [] });
+      projects.set(root, { id: root, name: nameOf(root), folder: path.basename(root), path: root, bytes: 0, sessions: 0, lastActivity: 0, agents: [] });
     }
     return projects.get(root);
   };
   for (const a of [...c.projectsActivity, ...x.projectsActivity, ...g.projectsActivity]) {
-    const p = touch(a.cwd);
+    const p = touch(a.cwd, a.url);
     if (!p) continue;
     p.bytes += a.bytes; p.sessions += 1; p.lastActivity = Math.max(p.lastActivity, a.lastTs);
   }
   const sessions = [...c.sessions, ...x.sessions, ...g.sessions];
   markWaiting(sessions, now, (s) => finalStatus(s.rawStatus, now - s.lastActivity, s.pending) === 'working');
-  for (const { file, asks, ...s } of sessions) {
+  for (const { file, asks, url, ...s } of sessions) {
     if (isHidden(s.id)) continue; // deleted, or replaced when the context was cleared
-    const p = touch(s.cwd);
+    const p = touch(s.cwd, url);
     if (!p) continue;
     const age = now - s.lastActivity;
     p.agents.push({ ...s, branch: s.copy?.branch || s.branch, tag: tagOf(s.id), project: p.id, status: finalStatus(s.rawStatus, age, s.pending), idleMs: age });

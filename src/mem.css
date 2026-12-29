@@ -3,7 +3,9 @@
 .memhead { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; font: 600 13px/1 'Inter', system-ui, sans-serif; }
 .memhead svg { color: var(--muted); flex: none; }
 .memhead .memtot { margin-left: auto; font: 600 12px var(--mono); color: var(--muted); }
-.membody { display: none; padding: 2px 12px 12px; }
+.memlight { display: flex; align-items: center; gap: 7px; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 12px; cursor: pointer; }
+.memlight input { margin: 0; accent-color: #936122; }
+.membody { max-height: calc(100dvh - 246px); overflow: auto; display: none; padding: 2px 12px 12px; }
 .mempanel.open .membody { display: block; }
 .memrow { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 12px; border-top: 1px solid var(--line); }
 .memrow b { font: 600 12px var(--mono); }
