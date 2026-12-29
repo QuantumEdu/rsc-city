@@ -193,6 +193,8 @@ export default {
     'Server': 'Servidor',
     'Neighbours ({n})': 'Vecinos ({n})',
     'More neighbours = more memory. Changing it rebuilds the city.': 'Más vecinos = más memoria. Cambiarlo rehace la ciudad.',
+    'Light graphics': 'Gráficos ligeros',
+    'Lower resolution, softer shadows and no glow.': 'Menos resolución, sombras suaves y sin resplandor.',
     'Neighbours': 'Vecinos',
     'Free on this computer': 'Libre en el ordenador',
     'Triangles': 'Triángulos',
