@@ -24,6 +24,7 @@ const repo = (name, origin) => {
 repo('shop', 'git@github.com:me/shop.git'); repo('shop-api'); repo('twin', 'https://github.com/me/two'); repo('twin2', 'https://github.com/me/two');
 fs.mkdirSync(at('notes')); fs.mkdirSync(at('shop-web'));
 const { collect, projectRoot } = await import('../server/collect.mjs');
+const { repoOfGone } = await import('../server/copies.mjs');
 const of = (name, origin) => path.relative(base, projectRoot(at(name), origin));
 
 test('the address of the repository its session wrote down decides, whatever the folder is called', () => {
@@ -43,6 +44,11 @@ test('without an address, the name says it: the longest one that fits', () => {
   assert.equal(of('shopping'), 'shopping');
   assert.equal(of('notes-old'), 'notes-old', 'what is next to it is not a repository');
   assert.equal(of('shop-web', url), 'shop-web', 'a folder that is there is what it is');
+});
+
+test('on a drive that is no longer there it gives up, instead of going up for ever', () => {
+  const none = mock.method(fs, 'existsSync', () => false); // Windows without its D: not even the top of the path exists
+  try { assert.equal(repoOfGone(at('shop.S4F'), url), null); } finally { none.mock.restore(); }
 });
 
 test('the city puts its sessions in the zone of the project', async () => {

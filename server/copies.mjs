@@ -56,7 +56,7 @@ function reposIn(parent) {
 // url: the address of the repository, if the session wrote it down. Without it, the name says it: `shop.fix` and `shop-fix` were of `shop`
 export function repoOfGone(dir, url) {
   if (fs.existsSync(dir)) return null;
-  while (!fs.existsSync(path.dirname(dir))) dir = path.dirname(dir);
+  for (let up; !fs.existsSync(up = path.dirname(dir)); dir = up) if (up === dir) return null; // not even the top is there: a drive that was unplugged, on Windows
   const name = path.basename(dir), from = address(url);
   const near = reposIn(path.dirname(dir)).filter((r) => !from || r.origin === from);
   const named = near.filter((r) => name.startsWith(r.name) && /^[._-]/.test(name.slice(r.name.length))).sort((a, b) => b.name.length - a.name.length);
