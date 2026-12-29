@@ -13,7 +13,7 @@ const project = fs.mkdtempSync(path.join(root, '.test-project-')); // the city i
 fs.mkdirSync(path.join(project, '.git'));
 const gemini = path.join(tmp, 'gemini'), bin = path.join(tmp, 'path');
 fs.mkdirSync(bin);
-Object.assign(process.env, { RSC_CITY_CLAUDE_DIR: path.join(tmp, 'claude'), RSC_CITY_CODEX_DIR: path.join(tmp, 'codex'), RSC_CITY_ANTIGRAVITY_DIR: gemini, RSC_CITY_HOME: path.join(tmp, 'home') });
+Object.assign(process.env, { RSC_CITY_CLAUDE_DIR: path.join(tmp, 'claude'), RSC_CITY_CODEX_DIR: path.join(tmp, 'codex'), RSC_CITY_ANTIGRAVITY_DIR: gemini, RSC_CITY_HERMES_DIR: path.join(tmp, 'hermes'), RSC_CITY_HOME: path.join(tmp, 'home'), RSC_CITY_DESKTOP_DIRS: '', CLAUDE_CONFIG_DIR: path.join(tmp, 'config') });
 const realPath = process.env.PATH;
 const { agyState, collect } = await import('../server/collect.mjs');
 const { history, detail } = await import('../server/history.mjs');
@@ -199,4 +199,42 @@ test('a new one, one that goes on, and what goes wrong', posix, async () => {
   fake(`console.error('Error: authentication required.'); put('result', { conversation_id: '', status: 'ERROR', error: 'authentication failed or timed out' }); process.exitCode = 1;`);
   const out = await talk({ fresh: true });
   assert.deepEqual(out.map((e) => e.type), ['start', 'error', 'end']); assert.ok(out[1].text.includes('not signed in') && out[1].text.endsWith(path.join(gemini, 'bin', 'agy')), 'with the place where it is, because the terminal does not find it');
+});
+
+test('a command awaiting permission may only be marked in the summary, before the tool responds', { skip: !sqlite }, async () => {
+  const id = 'cli-command-wait', house = 'antigravity-cli', file = path.join(gemini, house, 'conversation_summaries.db');
+  const command = model('', ['run_command', { CommandLine: 'npm test', toolSummary: 'Run the tests' }]);
+  save(house, id, [you('check'), command]);
+  const db = new (sqlite.DatabaseSync || sqlite.Database)(file);
+  try {
+    db.exec(`create table conversation_summaries(conversation_id text, title text, workspace_uris text, status text,
+      not_fully_idle integer, killed integer, parent_conversation_id text, last_modified_time text, has_waiting_steps integer)`);
+    db.prepare('insert into conversation_summaries values (?,?,?,?,?,?,?,?,?)').run(id, 'Tests', JSON.stringify([pathToFileURL(project).href]), 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '', new Date().toISOString(), 0);
+    const read = async () => (await collect()).projects.flatMap((p) => p.agents).find((a) => a.id === id);
+    const set = (waiting, at = new Date().toISOString(), killed = 0) => {
+      db.prepare('update conversation_summaries set has_waiting_steps=?, last_modified_time=?, killed=?').run(waiting, at, killed);
+      // Give every write a distinct timestamp even on coarse filesystems.
+      const d = new Date(fs.statSync(file).mtimeMs + 2000);
+      fs.utimesSync(file, d, d);
+    };
+    assert.equal((await read()).status, 'working');
+    set(1);
+    const a = await read();
+    assert.deepEqual([a.status, a.activity, a.pending], ['help', 'Needs your permission', false]);
+    set(0);
+    assert.equal((await read()).status, 'working', 'the log did not change');
+    set(1, '2020-01-01T00:00:00Z');
+    assert.equal((await read()).status, 'working', 'an old wait cannot mask a new turn');
+    set(1, new Date().toISOString(), 1);
+    assert.equal((await read()).status, 'idle');
+    set(1);
+    save(house, id, [model('', ['view_file', { AbsolutePath: '/a.js' }], ['run_command', { CommandLine: 'npm test' }])]);
+    assert.equal((await read()).activity, 'Needs your permission', 'the flag does not say which tool waits');
+    save(house, id, [command, answer('RUN_COMMAND', 'Success')]);
+    assert.equal((await read()).status, 'working', 'the command finished before the summary updated');
+    save(house, id, [command, you('next')]);
+    assert.equal((await read()).status, 'working', 'the previous wait does not carry over to a new message');
+    save(house, id, [command, model('All good.')]);
+    assert.equal((await read()).status, 'done');
+  } finally { db.close(); }
 });
