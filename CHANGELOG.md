@@ -5,6 +5,11 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.16.1 (2026-12-29)
+
+- The city draws fewer frames at rest and pauses drawing in hidden tabs. Messages keep arriving.
+- Turn on Light graphics in Memory to reduce the load on high-resolution screens.
+
 ## v0.16.0 (2026-12-26)
 
 You can attach pictures and files in the chat. Somebody who uses it asked for this in a YouTube comment.

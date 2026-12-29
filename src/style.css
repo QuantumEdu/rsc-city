@@ -697,3 +697,8 @@ body.playing #ui > .styles { opacity: 1; pointer-events: auto; top: 70px; right:
 @media (max-width: 1280px) { body.inside .totals { display: none; } }
 @media (max-width: 1080px) { .tot span { display: none; } .tot { min-width: 40px; } }
 @media (max-width: 900px) { body.inside .styles { right: 18px; } }
+
+/* Keep status colours and finite transitions when the city is just being watched. */
+body.resting :is(.live, .btag.alert, .alabel.working i, .alabel.help b, .tpill .spin, .tpill .t, .tpill .dots b, .msg.unread .spin, .sline .spin, .smore .spin, .sbody .spin) {
+  animation-play-state: paused;
+}
