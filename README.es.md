@@ -110,6 +110,8 @@ repo «bare», que no tiene carpeta principal, no: cada uno es un proyecto, salv
   edificio. Las grandes tienen además armarios de servidores al fondo.
 - **Qué líneas cuentan.** Todo el código de la carpeta, también el que git ignora. Se saltan dependencias, compilados y
   temporales (`node_modules`, `.venv`, `dist`, `tmp`…), los repos que haya dentro y los ficheros de más de 512 KB.
+- **El nombre lo pones tú.** Una zona se llama como su carpeta. Con el lápiz que tiene al lado le pones otro (hasta 40 caracteres), que es el que
+  ves en toda la ciudad. La carpeta no cambia y, si lo dejas vacío, vuelve a llamarse como ella.
 - **Una mesa por agente**, y siempre alguna libre para el siguiente.
 - **Un grupo de mesas por copia de trabajo.** Si alguien trabaja en un worktree de git, sus mesas tienen una alfombra de su color y
   un cartel con la rama. Cuentan los ficheros que toca, no la carpeta donde lo abriste. Si cambia de copia, cambia de mesa.
@@ -177,7 +179,7 @@ Haz clic en su nombre, en la persona o en «Hablar». Escribes y el mensaje sigu
 | **Bypass** | Antigravity | **Todo, sin preguntar** | `--dangerously-skip-permissions` |
 
 **Si tienes ese agente abierto en una ventana,** en una terminal o en VS Code, tu mensaje va a esa ventana y es ella la que se mueve.
-Si está ocupada, lo lee cuando acaba. Va con el modelo y el modo que tenga la ventana. El chat de la ciudad enseña la misma conversación
+Si está ocupada, lo lee cuando acaba; Claude Code, a mitad del turno. Va con el modelo y el modo que tenga la ventana. El chat de la ciudad enseña la misma conversación
 en directo, escribas aquí o allí.
 
 - **Codex** no necesita nada. Tarda como mucho unos 10 segundos.
@@ -186,7 +188,10 @@ en directo, escribas aquí o allí.
   Lo que puede hacer sin preguntar depende de los ajustes de tu Antigravity: con los permisos en Auto, ejecuta los comandos directamente.
 - **Claude Code** necesita un complemento pequeño de la ciudad. El chat te lo ofrece con un botón, **Conectar mis ventanas**, y se pone
   en tu Claude Code para todos tus proyectos. Las ventanas que abras después ya lo llevan. En las que estaban abiertas, escribe
-  `/reload-plugins`. Hace falta Claude Code 2.1.287 o posterior. Para quitarlo: `claude plugin uninstall city-inbox@rsc-city`.
+  `/reload-plugins`. Hace falta Claude Code 2.1.287 o posterior. Desde la 2.1.333, lo que escribes en el chat entra en el turno en
+  marcha, como si pulsaras Intro en la ventana; antes, espera a que el turno acabe. Una tarjeta del tablón siempre espera. Cuando la
+  ciudad trae un complemento más nuevo que el tuyo, el chat ofrece **Actualizar**; después escribe `/reload-plugins` en las ventanas que
+  estaban abiertas. Para quitarlo: `claude plugin uninstall city-inbox@rsc-city`.
 
 > Sin el complemento, la ciudad lanza otro Claude Code sobre la misma sesión, como siempre: tu ventana abierta no se entera. Si el agente
 > está trabajando en ese momento, tu mensaje va a una copia de la sesión.
@@ -426,7 +431,8 @@ localStorage.setItem('rsc-whip-text', 'Sigue, que ya casi está')
 ```
 
 **Memoria.** El panel de debajo de «Páramo» enseña lo que ocupa la ciudad. Si tu ordenador va justo, pon **Vecinos: Pocos**. Es lo
-que más pesa.
+que más pesa. La ciudad baja el ritmo en reposo y deja de dibujarse en las pestañas ocultas.
+**Gráficos ligeros** reduce la resolución, actualiza las sombras con menos frecuencia y desactiva el resplandor. El navegador recuerda tu elección.
 
 <div align="right"><a href="#arriba">Volver arriba</a></div>
 
@@ -470,7 +476,7 @@ el chat.
 
 | Sitio | Qué hay |
 | :--- | :--- |
-| `~/.rsc-city/state.json` | Etiquetas, tablones, agentes escondidos y datos de las últimas 300 sesiones con las que hablaste desde la ciudad |
+| `~/.rsc-city/state.json` | Etiquetas, nombres de proyectos, tablones, agentes escondidos y datos de las últimas 300 sesiones con las que hablaste desde la ciudad |
 | `~/.rsc-city/trash/` | Las sesiones de los agentes borrados. Las que borraste con una versión anterior siguen en `~/.rsc-city/papelera/` |
 | `~/.rsc-city/windows/` | El último mensaje para cada ventana de Claude Code y qué fue de él. Lo que nadie toca en 3 días se borra |
 | `~/.rsc-city/attachments/` | Una copia de los archivos que adjuntas en el chat, solo para tu usuario. Cada una se borra a los 30 días, la siguiente vez que arranca la ciudad |
@@ -604,7 +610,7 @@ El servidor no tiene dependencias. La página solo usa [three.js](https://threej
 | `chatlog.js`, `attach.js` | La conversación del chat, con sus pasos, y los archivos que adjuntas |
 | `i18n.js`, `i18n/es.js` | El idioma y el catálogo español |
 | `markdown.js` | Pinta el texto de agentes y notas sin que pueda ejecutar nada |
-| `board.js`, `tasks.js`, `tags.js` | Tablón y etiquetas |
+| `board.js`, `tasks.js`, `tags.js` | Tablón, etiquetas y nombres de proyectos |
 | `basement.js` | La sala del cerebro |
 | `themes/` | Los cuatro estilos y el Páramo |
 | `sky.js` | El cielo de cada estilo, fijo al mundo |
@@ -645,12 +651,14 @@ Es interna y puede cambiar. Las rutas con clave piden la cabecera `x-rsc-token`.
 | `GET /api/attach?id=&name=` | Sí | Ese archivo |
 | `POST /api/agent/send` | Sí | Manda un mensaje; responde por líneas JSON |
 | `POST /api/inbox/install` | Sí | Instala el complemento en Claude Code |
+| `POST /api/inbox/update` | Sí | Lo actualiza al que trae esta ciudad |
 | `POST /api/agent/stop` | Sí | Para a un agente lanzado desde la ciudad |
 | `POST /api/agent/tag` | Sí | Pone su etiqueta |
 | `POST /api/agent/delete` | Sí | Lo mueve a la papelera |
 | `POST /api/agent/restore` | Sí | Lo recupera |
 | `GET /api/trash` | Sí | Agentes escondidos o borrados |
 | `POST /api/task` | Sí | Tarjetas: `add`, `edit`, `move`, `delete`, `start` |
+| `POST /api/project/name` | Sí | Pone el nombre de un proyecto en la ciudad |
 | `POST /api/open` | Sí | Abre la carpeta en VS Code, la terminal o el Finder |
 | `GET /api/mem` | Sí | Memoria del servidor y del ordenador |
 | `GET /api/update` | Sí | Esta versión, la última y lo que trae |
