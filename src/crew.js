@@ -174,6 +174,7 @@ export function createCrew({ scene, getHQ, getCity, onAgent, called, demo, held 
       house.residents.delete(rec.id);
       const street = getCity().homeRoute(hq.gatePt, house).reverse();
       p.root.position.copy(street[0]);
+      p.root.visible = true; // it was hidden inside the house
       getCity().group.add(p.root);
       pts = [...street, ...hq.route(hq.exit, place, rec.jit)];
     } else pts = legs(rec, from, place);

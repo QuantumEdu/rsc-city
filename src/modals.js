@@ -129,10 +129,10 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     <header class="mhead">
       <img class="mlogo" src="${logo(provider)}" alt="">
       <div class="mtitle">
-        <div class="mname"><b>${esc(name)}</b>${agent ? `<button class="tagedit" title="${say('Change what it works on')}">${tagHtml()}</button><span class="pill ${agent.status}">${STATUS_LABEL[agent.status]}</span>` : `
+        <div class="mname"><b>${esc(name)}</b><span class="mproj" title="${esc(project.name)}">${icon('folder', { size: 18 })}<span>${esc(project.name)}</span></span>${agent ? `<button class="tagedit" title="${say('Change what it works on')}">${tagHtml()}</button><span class="pill ${agent.status}">${STATUS_LABEL[agent.status]}</span>` : `
           <span class="seg">${Object.entries(PROVIDERS).map(([k, x]) => `<button data-p="${k}"${k === provider ? ' class="on"' : ''}>${x.name}</button>`).join('')}</span>`}</div>
         <div class="msub">${esc(agent?.title || agent?.prompt || say('Start a new session in this project'))}</div>
-        <div class="mpath">${esc(project.name)} · ${esc(agent?.cwd || project.path)}${agent?.branch ? ` · ${icon('branch', { size: 11 })} ${esc(agent.branch)}` : ''}</div>
+        <div class="mpath">${esc(agent?.cwd || project.path)}${agent?.branch ? ` · ${icon('branch', { size: 11 })} ${esc(agent.branch)}` : ''}</div>
       </div>
       <div class="mactions">
         <button class="btn chat-details" aria-pressed="false" aria-label="${say('Agent details')}" title="${say('Agent details')}">${icon('filter', { size: 18 })}</button>
@@ -269,7 +269,11 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       $('.cwin').innerHTML = `${icon('warn', { size: 16 })}<span>${say('To talk to Antigravity you need its terminal program, agy, and it is not on this computer.')}</span><button class="btn how">${say('How to install it')}</button>`;
       $('.how').addEventListener('click', () => install());
     }
-    if (inWindow) $('.cwin').innerHTML = `${icon('ok', { size: 16 })}<span>${say('You have it open in a window: your message goes there, with the model and the mode of that window.')}</span>`;
+    if (updated && (inWindow || way === 'deaf')) $('.cwin').innerHTML = `${icon('ok', { size: 16 })}<span>${say('Plugin updated. Type /reload-plugins in the windows you already had open, or close them and open them again.')}</span>`;
+    else if (info?.old && (inWindow || way === 'deaf')) {
+      $('.cwin').innerHTML = `${icon('warn', { size: 16 })}<span>${say('Your Claude Code has an old version of the plugin that brings your messages to its windows.')}</span><button class="btn connect">${say('Update')}</button>`;
+      $('.connect').addEventListener('click', renew);
+    } else if (inWindow) $('.cwin').innerHTML = `${icon('ok', { size: 16 })}<span>${say('You have it open in a window: your message goes there, with the model and the mode of that window.')}</span>`;
     else if (way === 'deaf') {
       $('.cwin').innerHTML = `${icon('warn', { size: 16 })}<span>${info.inbox ? say('That window was open before you connected them. Type /reload-plugins in it, or close it and open it again.') : say('You have it open in a window, and it will not see what you write here. Connecting them installs a small plugin in your Claude Code.')}</span>${info.inbox ? '' : `<button class="btn connect">${say('Connect my windows')}</button>`}`;
       $('.connect')?.addEventListener('click', connect);
@@ -307,6 +311,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     if (!demo && !watching) { watching = true; watch(); }
   }
 
+  let updated = false;
   // it installs the plugin with which your Claude Code windows take the messages of the city
   async function connect(e) {
     const b = e.currentTarget;
@@ -316,6 +321,14 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       info.inbox = true;
       toast?.(say('Connected. The windows you open from now on already are.'), 'done');
     } catch (err) { toast?.(`${say('Could not connect them:')} ${ts(err.message)}`, 'help'); }
+    warn();
+  }
+
+  // the city brings a newer plugin than yours. Nobody tells which one an open window is using, so the notice stays
+  async function renew(e) {
+    const b = e.currentTarget;
+    b.disabled = true; b.textContent = say('Updating…');
+    try { await api('/api/inbox/update', {}); info.old = false; updated = true; } catch (err) { toast?.(`${say('Could not update it:')} ${ts(err.message)}`, 'help'); }
     warn();
   }
 
@@ -329,7 +342,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       lettersOn = said;
       letters = (info.letters || []).map((l) => {
         const b = bubble({ role: 'user', text: l.text, files: l.files?.length ? l.files : undefined, cls: l.error ? 'unread err' : 'unread' });
-        b.insertAdjacentHTML('beforeend', `<small>${l.error ? `${icon('alert', { size: 15 })} ${esc(ts(l.error))}` : `${icon('spin', { size: 15, cls: 'spin' })} ${say('On its way to the window: it reads it when it is free')}`}</small>`);
+        b.insertAdjacentHTML('beforeend', `<small>${l.error ? `${icon('alert', { size: 15 })} ${esc(ts(l.error))}` : `${icon('spin', { size: 15, cls: 'spin' })} ${say('On its way to the window: it reads it as soon as it can')}`}</small>`);
         return b;
       });
     }
@@ -352,7 +365,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
       try { next = await (await api(`/api/agent?live=1&provider=${provider}&id=${encodeURIComponent(sessionId)}&stamp=${stamp}`)).json(); } catch { continue; } // the city has not read it yet
       if (sending || fresh || !current?.el?.contains(m)) continue;
       if (next.status !== info.status) { const p = m.querySelector('.mname .pill'); if (p && STATUS_LABEL[next.status]) { p.className = `pill ${next.status}`; p.textContent = STATUS_LABEL[next.status]; } }
-      const now = () => `${info.way}${info.inbox}${info.status}${info.asks}${!!info.missing}`, way = now();
+      const now = () => `${info.way}${info.inbox}${info.old}${info.status}${info.asks}${!!info.missing}`, way = now();
       Object.assign(info, next);
       stamp = next.stamp;
       if (way !== now() && !m.querySelector('.connect:disabled')) warn();
@@ -383,7 +396,7 @@ export function openAgentModal(agent, project, { demo, onSummon, onSendHome, onD
     log.toEnd();
     let lastText = '';
     const onEvent = (ev) => {
-      if (ev.type === 'window') { inWindow = true; think(say('On its way to the window: it reads it when it is free')); }
+      if (ev.type === 'window') { inWindow = true; think(say('On its way to the window: it reads it as soon as it can')); }
       else if (ev.type === 'init') {
         if (ev.sessionId && ev.sessionId !== sessionId) {
           sessionId = ev.sessionId;
