@@ -5,6 +5,10 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.16.3 (2026-12-29)
+
+- When you call an agent back from home, you can see the walk from the front door to the desk.
+
 ## v0.16.2 (2026-12-29)
 
 - Antigravity agents now ask for your attention when a pending approval appears in their local summary before the chat log catches up.
