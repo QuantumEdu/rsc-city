@@ -1,13 +1,13 @@
 {
   "name": "rsc-city",
-  "version": "0.16.2",
+  "version": "0.16.3",
   "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court, a skatepark and a helipad.",
   "news": {
     "en": [
-      "Antigravity agents now ask for your attention when a pending approval appears in their local summary before the chat log catches up."
+      "When you call an agent back from home, you can see the walk from the front door to the desk."
     ],
     "es": [
-      "Los agentes de Antigravity ya te avisan cuando el resumen local indica que falta un permiso antes de que aparezca en el chat."
+      "Cuando llamas a un agente que está en casa, lo ves volver desde la puerta hasta su escritorio."
     ]
   },
   "type": "module",
