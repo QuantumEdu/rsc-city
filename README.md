@@ -104,12 +104,16 @@ By hand: close the city and run `npx rsc-city@latest`. What each version brings 
 
 The folder an agent works in decides its zone. If the folder is inside a git repo, the whole repo counts. Its
 worktrees too, wherever they are: they go to the zone of the repo they come from. (Not those of a bare
-repo, which has no main folder: each one is a project unless it is inside its `.worktrees/`.)
+repo, which has no main folder: each one is a project unless it is inside its `.worktrees/`.) If you delete a
+worktree that was next to its repo, its sessions stay in that zone. The city knows it by the address of the repo, if the
+session kept it, or by the name (`shop-fix` was of `shop`).
 
 - **More code, more room.** A zone grows with the square root of its lines, so a huge project does not eat the building. Big
   ones also get server racks at the back.
 - **Which lines count.** All the code in the folder, including what git ignores. Dependencies, build output and temporary files
   are skipped (`node_modules`, `.venv`, `dist`, `tmp`…), and so are nested repos and files over 512 KB.
+- **The name is up to you.** A zone has the name of its folder. With the pencil next to it you give it another one (up to 40 characters), which is
+  the one you see all over the city. The folder does not change, and if you leave it empty, its name comes back.
 - **One desk per agent**, and always a free one for the next.
 - **One group of desks per working copy.** If somebody works in a git worktree, their desks have a mat of its colour and a sign with
   the branch. What counts is the files they touch, not the folder where you opened them. If they change copy, they change desks.
@@ -165,6 +169,7 @@ Click the name, the person or "Talk". Your message carries on the same conversat
   reads the answers aloud.
 - **Skills and MCPs.** On the right you see the ones it has. After the first message, also whether each MCP is connected.
 - **Clear context** opens a new session in the same folder and hides the previous one.
+- **Make it bigger.** The button next to the cross makes the window take almost the whole page. The city remembers it for the next chat.
 - **Closing the window does not stop it.** The stop button does, and so does closing the whole city with `Ctrl+C`.
 - **"New agent"**, in each zone's panel, opens a Claude Code, Codex or Antigravity session from scratch.
 
@@ -182,7 +187,7 @@ Click the name, the person or "Talk". Your message carries on the same conversat
 | **Bypass** | Antigravity | **Everything, without asking** | `--dangerously-skip-permissions` |
 
 **If you have that agent open in a window,** in a terminal or in VS Code, your message goes to that window and it is that window that
-moves. If it is busy, it reads it when it finishes. It goes with the model and the mode the window has. The chat of the city shows the
+moves. If it is busy, it reads it when it finishes; Claude Code, halfway through the turn. It goes with the model and the mode the window has. The chat of the city shows the
 same conversation live, whether you write here or there.
 
 - **Codex** needs nothing. It takes up to about 10 seconds.
@@ -191,7 +196,9 @@ same conversation live, whether you write here or there.
   What it may do without asking is up to your own Antigravity settings: with its permissions on Auto, it runs commands straight away.
 - **Claude Code** needs a small plugin of the city. The chat offers it with a button, **Connect my windows**, and it goes into your
   Claude Code for all your projects. The windows you open afterwards already have it. In those that were open, type `/reload-plugins`.
-  It needs Claude Code 2.1.287 or later. To remove it: `claude plugin uninstall city-inbox@rsc-city`.
+  It needs Claude Code 2.1.287 or later. From 2.1.333, what you write in the chat goes into the turn that is running, as if you had
+  pressed Enter in the window; before, it waits for the turn to end. A card from the board always waits. When the city brings a newer
+  plugin than yours, the chat offers **Update**; then type `/reload-plugins` in the windows that were open. To remove it: `claude plugin uninstall city-inbox@rsc-city`.
 
 > Without the plugin, the city launches another Claude Code on the same session, as it always has: your open window does not find out.
 > If the agent is working at that moment, your message goes to a copy of the session.
@@ -398,6 +405,7 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 | `--port N` | Changes the port. 4317 by default |
 | `--no-open` | Does not open the browser |
 | `--no-updates` | Never asks npm whether there is a new version |
+| `--office` | Office mode: the city without the game |
 | `--version` | Says which version it is |
 | `--help` | Shows the help |
 
@@ -412,7 +420,12 @@ Press `G` and you appear at the door. Walk in, go round the zones and, next to a
 | `RSC_CITY_DESKTOP_DIRS` | Every `Claude*` folder where the system keeps the data of the apps | The folders of your copies of Claude Desktop, to tell the accounts apart. Separated by `:` (`;` on Windows). Empty: it does not look |
 | `RSC_CITY_HOME` | `~/.rsc-city` | Where the city keeps its own things |
 | `RSC_CITY_INTERVAL_MS` | `2000` | How often it reads the logs, in milliseconds |
+| `RSC_CITY_OFFICE` | `0` | With `1`, the same as `--office` |
 | `RSC_CITY_REGISTRY` | `https://registry.npmjs.org` | Where it looks for new versions, if you use a mirror of npm |
+
+**Office mode.** `npx rsc-city --office` starts the city for work: without play mode, the Wasteland, the whip or the gun, and without
+their buttons and keys. The chat, the board, the brain, the projects and the bin are the same, and whoever is free still goes to the
+café, the court or the skatepark. The city ends at the street around the HQ and the houses, with no districts beyond. It is chosen when starting, not in the page. It is not a lock: whoever starts the city can leave it out.
 
 **In the address**, and you can combine them: `http://localhost:4317/?demo&style=mars&hour=22`
 
@@ -432,7 +445,8 @@ localStorage.setItem('rsc-whip-text', 'Keep going, you are almost there')
 ```
 
 **Memory.** The panel under "Wasteland" shows what the city takes. If your computer is short of it, set **Neighbours: Few**. They
-weigh the most.
+weigh the most. The city slows down when you stop interacting with it and stops drawing in hidden tabs.
+**Light graphics** in the same panel reduces resolution, updates shadows less often and turns off glow. Your browser remembers it.
 
 <div align="right"><a href="#top">Back to top</a></div>
 
@@ -476,7 +490,7 @@ see it in the chat.
 
 | Place | What is there |
 | :--- | :--- |
-| `~/.rsc-city/state.json` | Tags, boards, hidden agents and data from the last 300 sessions you talked to from the city |
+| `~/.rsc-city/state.json` | Tags, names of projects, boards, hidden agents and data from the last 300 sessions you talked to from the city |
 | `~/.rsc-city/trash/` | The sessions of deleted agents. Those deleted with an earlier version are still in `~/.rsc-city/papelera/` |
 | `~/.rsc-city/windows/` | The last message for each Claude Code window, and what became of it. What nobody has touched for 3 days is deleted |
 | `~/.rsc-city/attachments/` | A copy of the files you attach in the chat, only for your user. Each one is deleted after 30 days, the next time the city starts |
@@ -601,6 +615,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `tasks.mjs` | Boards, assignments and queues |
 | `code.mjs` | Counts the lines of code |
 | `brain.mjs` | Reads the wiki and builds the graph |
+| `office.mjs` | Whether the city starts without the game |
 | `state.mjs` | The key of each start and `~/.rsc-city` |
 | `update.mjs` | Asks npm for the latest version and changes to it |
 | **`src/`** | |
@@ -613,7 +628,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `chatlog.js`, `attach.js` | The conversation in the chat, with its steps, and the files you attach |
 | `i18n.js`, `i18n/es.js` | The language and the Spanish catalog |
 | `markdown.js` | Draws the text of agents and notes so that it cannot run anything |
-| `board.js`, `tasks.js`, `tags.js` | Board and tags |
+| `board.js`, `tasks.js`, `tags.js` | Board, tags and names of projects |
 | `basement.js` | The brain room |
 | `themes/` | The four styles and the Wasteland |
 | `sky.js` | The sky of each style, hung from the world |
@@ -622,6 +637,7 @@ The server has no dependencies. The page only uses [three.js](https://threejs.or
 | `skate/` | The skatepark: its shape, how a board moves, the tricks, how the agents skate and what you see |
 | `giants/` | The two giants: when they come, how the fight goes, and their models |
 | `fly/` | The helipad: how a craft moves in the air, and the helicopter, the ship, the tiltrotor and the dragon |
+| `office.js` | Office mode, as the page sees it |
 | `play.js`, `play/` | Play mode: weapons, driving, police, traffic and gangs |
 | `world.js`, `world/` | Endless terrain. The Wasteland uses it |
 | `whip.js`, `kill.js` | Whip and gun |
@@ -654,12 +670,14 @@ It is internal and may change. Routes with a key need the `x-rsc-token` header.
 | `GET /api/attach?id=&name=` | Yes | That file |
 | `POST /api/agent/send` | Yes | Sends a message; answers in JSON lines |
 | `POST /api/inbox/install` | Yes | Installs the plugin in Claude Code |
+| `POST /api/inbox/update` | Yes | Updates it to the one this city brings |
 | `POST /api/agent/stop` | Yes | Stops an agent launched from the city |
 | `POST /api/agent/tag` | Yes | Sets its tag |
 | `POST /api/agent/delete` | Yes | Moves it to the trash |
 | `POST /api/agent/restore` | Yes | Brings it back |
 | `GET /api/trash` | Yes | Hidden or deleted agents |
 | `POST /api/task` | Yes | Cards: `add`, `edit`, `move`, `delete`, `start` |
+| `POST /api/project/name` | Yes | Sets the name of a project in the city |
 | `POST /api/open` | Yes | Opens the folder in VS Code, the terminal or the Finder |
 | `GET /api/mem` | Yes | Memory of the server and the computer |
 | `GET /api/update` | Yes | This version, the latest one and what it brings |

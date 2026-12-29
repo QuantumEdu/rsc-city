@@ -16,10 +16,11 @@ import { tickScreens } from './hq/desks.js';
 import { openBoardModal, refreshBoard } from './board.js';
 import { drawBoard, boardKey } from './tasks.js';
 import { createCrew } from './crew.js';
-import { openTagEditor, closeTagEditor, setUsedTags } from './tags.js';
+import { openTagEditor, openNameEditor, closeTagEditor, setUsedTags } from './tags.js';
 import { createBasement, basementSize } from './basement.js';
 import { loadPeople } from './person.js';
-import { updateTweens, tween, ease, rng, hash } from './kit.js';
+import { frameClock } from './render-clock.js';
+import { updateTweens, tweening, tween, ease, rng, hash } from './kit.js';
 import { ROAD, P as LOT_STEP } from './city.js';
 import { createUI, agentName } from './ui.js';
 import { accountShown, fromAnother, hidesNew, inAccount, mayWrite, seeAccounts, showAccount } from './accounts.js';
@@ -29,6 +30,7 @@ import { openAgentModal, openProjectsModal, openNoteModal, closeModal, modalOpen
 import { gatherResources, disposeResources } from './gpu.js';
 import { createWhip } from './whip.js';
 import { createKill } from './kill.js';
+import { OFFICE } from './office.js';
 import { createMemPanel } from './mem.js';
 import { createUpdate } from './update.js';
 import { createNotices, noticeOf } from './notices.js';
@@ -41,7 +43,9 @@ const DEMO = params.has('demo');
 // ---------- scene ----------
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+let light = localStorage.getItem('rsc-light') === '1';
+const pixelRatio = () => Math.min(light ? 1.25 : 2, devicePixelRatio);
+renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.info.autoReset = false; // reset on every frame (frame): it also counts shadows and bloom
@@ -63,6 +67,7 @@ scene.add(camera);
 const backdrop = hangSky(T.backdrop ? T.backdrop() : { group: new THREE.Group(), update() {} }, scene);
 document.body.style.setProperty('background', T.css, 'important');
 document.body.dataset.style = T.id;
+document.body.classList.toggle('office', OFFICE);
 backdrop.above(camera);
 
 // bloom: everything neon glows
@@ -92,8 +97,9 @@ function resize() {
   camera.top = viewSize / 2;
   camera.bottom = -viewSize / 2;
   camera.updateProjectionMatrix();
+  if (renderer.getPixelRatio() !== pixelRatio()) renderer.setPixelRatio(pixelRatio());
   renderer.setSize(innerWidth, innerHeight);
-  composer.setPixelRatio(Math.min(2, devicePixelRatio));
+  composer.setPixelRatio(pixelRatio());
   composer.setSize(innerWidth, innerHeight);
   labels.setSize(innerWidth, innerHeight);
   play?.resize();
@@ -121,7 +127,13 @@ scene.add(rim);
 const sun = new THREE.DirectionalLight(...T.lights.sun);
 if (T.fog) scene.fog = new THREE.Fog(...T.fog);
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
+function setGraphics() {
+  bloom.enabled = !light;
+  sun.shadow.mapSize.setScalar(light ? 2048 : 4096);
+  sun.shadow.autoUpdate = !light;
+  sun.shadow.needsUpdate = true;
+}
+setGraphics();
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
@@ -148,6 +160,11 @@ let hq = null; // the HQ: every project in one building
 const zones = new Map(); // projectId → { zone, tag, basement, graphData }
 let crew = null; // the agents: desk, café, court, home
 const tagsNow = new Map(); // tags just changed, before the server confirms them
+const namesNow = new Map(); // and names of projects
+const named = (p) => {
+  if (namesNow.get(p.id) === p.name) namesNow.delete(p.id); // confirmed: from here on the server says it
+  return namesNow.has(p.id) ? { ...p, name: namesNow.get(p.id) } : p;
+};
 let lastState = null;
 let lastRaw = null;
 // what the user has just done, before the session files confirm it
@@ -183,6 +200,7 @@ const ui = createUI({
   onOpen: (id) => enterZone(id),
   onClose: () => exitZone(),
   onTag: (id, anchor) => editTag(id, anchor),
+  onName: (id, anchor) => editName(id, anchor),
   onArea: (k) => focusArea(k),
   onAccount: (key) => setAccount(key),
   onBoard: () => openBoard(openId),
@@ -206,13 +224,14 @@ const ui = createUI({
   themes: THEMES,
   style: T.id,
   demo: DEMO,
+  office: OFFICE,
 });
 
 const notices = createNotices({ onOpen: (id) => openAgent(id), covered: () => modalOpen() || !!document.querySelector('.killback, .cz-back') });
 const update = createUpdate({ button: ui.version, toast: (t, k) => ui.toast(t, k), demo: DEMO });
 
 // ---------- play mode ----------
-let play = null;
+let play = null; // in office mode it stays like this
 // "Wasteland" button: go straight into the world apart
 const wastelandBtn = document.createElement('button');
 wastelandBtn.className = 'card wastelandbtn';
@@ -224,13 +243,19 @@ wastelandBtn.addEventListener('click', () => {
   if (openId || underground) { exitZone(); setTimeout(() => play.start({ world: 'wasteland' }), 1200); }
   else play.start({ world: 'wasteland' });
 });
-document.body.appendChild(wastelandBtn);
+if (!OFFICE) document.body.appendChild(wastelandBtn);
 
 // "Memory" panel + neighbours selector: changing it rebuilds the city (outside the office and the game)
 let forceRebuild = false;
 const PER_NEIGHBOR = 0.27 * 1048576; // measured (22/12): each animated neighbour adds ~0.27 MB of JavaScript; the graphics card shares its mesh
 createMemPanel({
-  renderer, scene, api, demo: DEMO,
+  renderer, scene, api, demo: DEMO, light,
+  onLight: (value) => {
+    light = value;
+    localStorage.setItem('rsc-light', light ? '1' : '0');
+    setGraphics();
+    resize();
+  },
   info: () => (city?.life ? { count: city.life.count, bytes: city.life.count * PER_NEIGHBOR } : null),
   onLife: () => {
     if (!lastState || play?.active) return;
@@ -255,7 +280,7 @@ function applyOverrides(state) {
     ...state,
     hiddenCount: state.projects.filter((p) => hiddenProjects.has(p.id)).length,
     projects: state.projects.filter((p) => !hiddenProjects.has(p.id)).map((p) => ({
-      ...p,
+      ...named(p),
       tasks: p.tasks?.filter((t) => !t.agentId || inAccount(p.agents.find((a) => a.id === t.agentId) || {})),
       agents: p.agents.filter((a) => !deleted.has(a.id) && inAccount(a)).map((a) => {
         if (tagsNow.has(a.id)) a = { ...a, tag: tagsNow.get(a.id) };
@@ -343,12 +368,30 @@ function editTag(id, anchor, done) {
   });
 }
 
+// what a project is called: kept on the server too. The sign of its zone is drawn when the HQ is built
+function editName(id, anchor) {
+  const p = lastState?.projects.find((x) => x.id === id);
+  if (!p) return;
+  const folder = p.folder || p.path.split(/[\\/]/).pop();
+  const show = (name) => { namesNow.set(id, name); lastState = applyOverrides(lastRaw); reconcile({ ...lastState, filterChanged: true }, false); };
+  openNameEditor(anchor, {
+    value: p.name, folder,
+    onSave: async (name) => {
+      if ((name || folder) === p.name) return;
+      show(name || folder);
+      if (DEMO) return;
+      try { await api('/api/project/name', { project: p.path, name }); }
+      catch (err) { ui.toast(say('I could not save the name: {why}', { why: err.message || err }), 'help'); show(p.name); }
+    },
+  });
+}
+
 // ---------- whip mode ----------
 // With the whip (button or L key), a click on an idle agent
 // cracks the whip at it and sends it a real message to go on with its task.
-const whip = createWhip({ scene, camera, onToggle: (on) => { if (on) kill?.setOn(false); ui.toast(on ? say('Whip mode: click an idle agent') : say('Whip put away'), 'done'); } });
+const whip = OFFICE ? null : createWhip({ scene, camera, onToggle: (on) => { if (on) kill?.setOn(false); ui.toast(on ? say('Whip mode: click an idle agent') : say('Whip put away'), 'done'); } });
 // gun mode: a shot at an agent kills it and asks whether we really remove it
-const kill = createKill({ scene, camera, onToggle: (on) => { if (on) whip.setOn(false); ui.toast(on ? say('Gun mode: click an agent to delete it') : say('Gun put away'), on ? 'help' : 'done'); } });
+const kill = OFFICE ? null : createKill({ scene, camera, onToggle: (on) => { if (on) whip.setOn(false); ui.toast(on ? say('Gun mode: click an agent to delete it') : say('Gun put away'), on ? 'help' : 'done'); } });
 let whipShown = false;
 const WHIP_TEXT = () => localStorage.getItem('rsc-whip-text') || say('Go on with what you were doing until it is finished.');
 async function whipAgent(id, { from = null, asked = false } = {}) {
@@ -488,7 +531,7 @@ function summon(id, andOpen) {
 
 function showProjects() {
   if (!lastState) return;
-  openProjectsModal(lastRaw, { demo: DEMO, hidden: hiddenProjects, onToggle: (ids, hide) => setProjectHidden(ids, hide), onGo: (id) => enterZone(id), onNewAgent: (p) => newAgent(p), toast: (t, k) => ui.toast(t, k) });
+  openProjectsModal({ ...lastRaw, projects: lastRaw.projects.map(named) }, { demo: DEMO, hidden: hiddenProjects, onToggle: (ids, hide) => setProjectHidden(ids, hide), onGo: (id) => enterZone(id), onNewAgent: (p) => newAgent(p), toast: (t, k) => ui.toast(t, k) });
 }
 
 // what is removed from the city (old towers, props, the whole city when rebuilt) leaves the
@@ -726,7 +769,7 @@ function focusArea(k) {
   const fresh = area !== k;
   area = k;
   lookAt({ cafe: hq.cafe, court: hq.courtArea, skate: hq.skate, pad: hq.pad }[k], { pad: 1.1 });
-  if (k === 'pad' && fresh) ui.toast(say('Press G to go down and fly'), 'done');
+  if (k === 'pad' && fresh && !OFFICE) ui.toast(say('Press G to go down and fly'), 'done');
 }
 
 // ---------- basement: the brain ----------
@@ -876,8 +919,8 @@ addEventListener('keydown', (e) => {
   if ((e.key === 't' || e.key === 'T') && openId && !underground) openBoard(openId);
   if (e.key === 'q' || e.key === 'Q') rotateCamera(-1);
   if (e.key === 'e' || e.key === 'E') rotateCamera(1);
-  if ((e.key === 'l' || e.key === 'L') && !underground) whip.setOn(!whip.on);
-  if ((e.key === 'k' || e.key === 'K') && !underground) kill.setOn(!kill.on);
+  if ((e.key === 'l' || e.key === 'L') && !underground) whip?.setOn(!whip.on);
+  if ((e.key === 'k' || e.key === 'K') && !underground) kill?.setOn(!kill.on);
 });
 
 // click: people first, then brains, then the zone of the floor
@@ -909,7 +952,7 @@ labels.domElement.addEventListener('pointerup', (e) => {
     const hit = ray.ray.intersectBox(_body, _hit);
     if (hit && hit.distanceTo(ray.ray.origin) < near) { near = hit.distanceTo(ray.ray.origin); who = r.id; }
   }
-  if (who) { if (kill.on) killAgent(who); else if (whip.on) whipAgent(who); else openAgent(who); return; }
+  if (who) { if (kill?.on) killAgent(who); else if (whip?.on) whipAgent(who); else openAgent(who); return; }
   const holo = [], boards = [];
   hq.group.traverse((o) => { if (o.userData.brainOf) holo.push(o); if (o.userData.boardOf) boards.push(o); });
   const wb = ray.intersectObjects(boards, false)[0];
@@ -976,11 +1019,23 @@ function applyWindows() {
 
 // ---------- loop ----------
 const timer = new THREE.Timer();
-function frame() {
+const clock = frameClock();
+const wake = () => clock.touch(performance.now());
+for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'focus', 'resize']) {
+  window.addEventListener(event, wake, { passive: true, capture: true });
+}
+let skipShadow = false;
+function frame(now = performance.now()) {
   requestAnimationFrame(frame); // first of all: if something fails in a frame, the page goes on
+  if (!clock.draw(now, { hidden: document.hidden, focused: document.hasFocus(), play: play?.active, tween: tweening() })) return;
+  document.body.classList.toggle('resting', clock.resting);
+  if (light) {
+    sun.shadow.needsUpdate ||= !skipShadow;
+    skipShadow = !skipShadow;
+  }
   renderer.info.reset();
   timer.update();
-  const dt = Math.min(0.05, timer.getDelta());
+  const dt = Math.min(play?.active ? 0.05 : 0.1, timer.getDelta());
   const t = timer.getElapsed();
   updateTweens(dt);
   if (play?.active) play.update(dt, t); else controls.update();
@@ -1001,10 +1056,10 @@ function frame() {
   }
   if (underground) zones.get(openId)?.basement?.update(dt, t);
   if (!play?.active) backdrop.update(dt, camera.zoom, viewSize / 2, city?.size);
-  whip.update(dt);
-  kill.update(dt);
+  whip?.update(dt);
+  kill?.update(dt);
   const whipShow = !!hq && !underground && !play?.active;
-  if (whipShow !== whipShown) { whipShown = whipShow; whip.shown(whipShow); kill.shown(whipShow); }
+  if (whipShow !== whipShown) { whipShown = whipShow; whip?.shown(whipShow); kill?.shown(whipShow); }
   composer.render();
   labels.render(scene, play?.active ? play.camera : camera);
 }
@@ -1036,7 +1091,7 @@ function onState(state) {
     setInterval(applyDaylight, 60_000);
     ui.ready();
     // you changed the city while playing: you go on playing in the new one
-    if (sessionStorage.getItem('rsc-back-to-play')) { sessionStorage.removeItem('rsc-back-to-play'); setTimeout(() => { if (!play.active) play.start(); }, 600); }
+    if (play && sessionStorage.getItem('rsc-back-to-play')) { sessionStorage.removeItem('rsc-back-to-play'); setTimeout(() => { if (!play.active) play.start(); }, 600); }
   }
   first = false;
 }
@@ -1050,7 +1105,7 @@ function connect() {
 }
 
 crew = createCrew({ scene, getHQ: () => hq, getCity: () => city, onAgent: (id) => openAgent(id), called: (id) => (summoned.get(id) || 0) > Date.now(), demo: DEMO, held: demoHeld });
-play = createPlay({
+if (!OFFICE) play = createPlay({
   scene, renderPass, labels: labels.domElement, backdrop, orthoCamera: camera, T,
   renderer, bloom, hemi, rim, sun, // the Wasteland changes exposure, bloom and lights (and gives them back on return)
   getCity: () => city, getHQ: () => hq, isBlocked: () => modalOpen() || !!document.querySelector('.tagpop, dialog[open]'),
