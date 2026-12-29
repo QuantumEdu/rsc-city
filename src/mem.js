@@ -8,7 +8,7 @@ import { say, locale } from './i18n.js';
 const MB = (b) => (b >= 1e9 ? (b / 1073741824).toFixed(1) + ' GB' : Math.round(b / 1048576) + ' MB');
 const CHIP = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>';
 
-export function createMemPanel({ renderer, scene, api, demo, onLife, info }) {
+export function createMemPanel({ renderer, scene, api, demo, onLife, info, light, onLight }) {
   const el = document.createElement('div');
   el.className = 'card mempanel';
   el.innerHTML = `
@@ -25,9 +25,14 @@ export function createMemPanel({ renderer, scene, api, demo, onLife, info }) {
         ${Object.entries(LIFE_LEVELS).map(([k, v]) => `<button role="radio" data-k="${k}">${v.label}</button>`).join('')}
       </div></div>
       <p class="memnote">${say('More neighbours = more memory. Changing it rebuilds the city.')}</p>
+      <label class="memlight"><input type="checkbox"> ${say('Light graphics')}</label>
+      <p class="memnote">${say('Lower resolution, softer shadows and no glow.')}</p>
     </div>`;
   document.body.appendChild(el);
   const $ = (s) => el.querySelector(s);
+  const lighter = $('.memlight input');
+  lighter.checked = light;
+  lighter.addEventListener('change', () => onLight(lighter.checked));
   const head = $('.memhead');
   head.addEventListener('click', () => { const open = !el.classList.contains('open'); el.classList.toggle('open', open); head.setAttribute('aria-expanded', open); tick(true); });
   const paint = () => el.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-checked', b.dataset.k === lifeLevel()));
