@@ -5,6 +5,10 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.16.4 (2026-12-29)
+
+- On Windows, the city no longer hangs when an agent works in a folder with no repository above it. Thanks to @xavierguich.
+
 ## v0.16.3 (2026-12-29)
 
 - When you call an agent back from home, you can see the walk from the front door to the desk.

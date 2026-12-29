@@ -101,7 +101,7 @@ export function projectRoot(cwd) {
   const own = copyOf(cwd)?.main; // a working copy, wherever it is, belongs to its repository
   if (own) return keepRoot(cwd, asOpened(cwd, own));
   let root = null;
-  for (let cur = cwd; cur && cur !== '/' && cur !== HOME; cur = path.dirname(cur)) {
+  for (let cur = cwd; cur && cur !== HOME && cur !== path.dirname(cur); cur = path.dirname(cur)) { // the top is its own parent: '/' here, 'C:\\' on Windows
     if (fs.existsSync(path.join(cur, '.git'))) { root = cur; break; }
   }
   // no repository there any more, or one of another kind (a submodule, the copy of a bare one): the name of the folder says whose it is

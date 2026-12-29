@@ -1,13 +1,13 @@
 {
   "name": "rsc-city",
-  "version": "0.16.3",
+  "version": "0.16.4",
   "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court, a skatepark and a helipad.",
   "news": {
     "en": [
-      "When you call an agent back from home, you can see the walk from the front door to the desk."
+      "On Windows, the city no longer hangs when an agent works in a folder with no repository above it."
     ],
     "es": [
-      "Cuando llamas a un agente que está en casa, lo ves volver desde la puerta hasta su escritorio."
+      "En Windows, la ciudad ya no se cuelga cuando un agente trabaja en una carpeta que no está dentro de ningún repositorio."
     ]
   },
   "type": "module",
