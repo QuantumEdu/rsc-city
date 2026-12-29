@@ -165,7 +165,7 @@ export function stopAll() { for (const child of new Set(running.values())) child
 
 export function send({ provider, id, cwd, text, model, mode, fresh, fork, rid, tag, files = [] }, write, end) {
   if (!cwd || !fs.existsSync(cwd)) { write({ type: 'error', text: "I can't find the agent's folder." }); return end(); }
-  // it has no terminal program to hand a message to, and its database is read-only from here: it is watched, not written to
+  // for now the city only reads its database: it is watched, not written to (its own program could take a message: hermes chat --resume)
   if (provider === 'hermes') { write({ type: 'error', text: 'Hermes agents can only be watched for now' }); write({ type: 'end', code: 1, sessionId: null }); return end(); }
   let cmd, args, input = text;
   const theirs = foldersOf(fresh ? '' : id, files);

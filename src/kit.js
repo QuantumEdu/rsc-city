@@ -173,6 +173,7 @@ export const pick = (arr, r) => arr[Math.floor(r() * arr.length) % arr.length];
 
 // ---------- tweens ----------
 const tweens = new Set();
+export const tweening = () => tweens.size > 0;
 export const ease = {
   linear: (t) => t,
   inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
