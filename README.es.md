@@ -426,7 +426,8 @@ localStorage.setItem('rsc-whip-text', 'Sigue, que ya casi está')
 ```
 
 **Memoria.** El panel de debajo de «Páramo» enseña lo que ocupa la ciudad. Si tu ordenador va justo, pon **Vecinos: Pocos**. Es lo
-que más pesa.
+que más pesa. La ciudad baja el ritmo en reposo y deja de dibujarse en las pestañas ocultas.
+**Gráficos ligeros** reduce la resolución, actualiza las sombras con menos frecuencia y desactiva el resplandor. El navegador recuerda tu elección.
 
 <div align="right"><a href="#arriba">Volver arriba</a></div>
 
