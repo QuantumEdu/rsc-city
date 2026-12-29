@@ -1,15 +1,13 @@
 {
   "name": "rsc-city",
-  "version": "0.16.1",
+  "version": "0.16.2",
   "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court, a skatepark and a helipad.",
   "news": {
     "en": [
-      "The city draws fewer frames at rest and pauses drawing in hidden tabs. Messages keep arriving.",
-      "Turn on Light graphics in Memory to reduce the load on high-resolution screens."
+      "Antigravity agents now ask for your attention when a pending approval appears in their local summary before the chat log catches up."
     ],
     "es": [
-      "La ciudad dibuja menos en reposo y deja de dibujar en pestañas ocultas. Los mensajes siguen llegando.",
-      "Activa Gráficos ligeros en Memoria para reducir el consumo en pantallas de alta resolución."
+      "Los agentes de Antigravity ya te avisan cuando el resumen local indica que falta un permiso antes de que aparezca en el chat."
     ]
   },
   "type": "module",
