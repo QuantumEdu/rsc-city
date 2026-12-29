@@ -1,6 +1,6 @@
-// "Café & flats" style: a sitcom block in warm afternoon light. Brownstone apartments with stoops and
+// "Café & flats" style: a city block in warm afternoon light. Brownstone apartments with stoops and
 // fire escapes, a coffee shop with an orange couch, a purple armchair and steam from the cups, yellow cabs,
-// cast-iron street lamps and a skyline on the horizon. Inspired by the mood of the series; no logos or characters.
+// cast-iron street lamps and a skyline on the horizon.
 import * as THREE from 'three';
 import { mat, neon, neonBox, rng, pick, at } from '../kit.js';
 import { boxGeo, cylGeo, icoGeo, inst } from './urban/parts.js';
@@ -53,7 +53,7 @@ function blobTexture() {
 }
 
 // the sky: a warm sun, a few soft clouds that drift and the skyline along the horizon
-function createFriendsSky() {
+function createCafeSky() {
   const group = new THREE.Group();
   group.position.z = -4500;
   const r = rng(11);
@@ -90,14 +90,14 @@ function streetTree(r, s = 1) {
 }
 
 export default {
-  id: 'friends',
+  id: 'cafe',
   name: say('Café & flats'),
-  icon: 'hands',
+  icon: 'coffee',
   css: 'linear-gradient(180deg, #f9b27c 0%, #ffd9a8 50%, #fff0da 100%)',
   lights: { hemi: [0xfff1dc, 0x8a6a4a, 1.25], rim: [0xffb27a, 0.45], sun: [0xffe2b8, 2.8], exposure: 1.0 },
   bloom: [0.3, 0.4, 1.0], // the warm windows and the lamps glow, the sunlit walls do not
   fog: null,
-  backdrop: createFriendsSky,
+  backdrop: createCafeSky,
   vehicleY: 0.08,
   hover: false,
   vehicleSpeed: 8,
@@ -132,7 +132,7 @@ export default {
     group.add(inst(boxGeo(1, 0.07, 0.07), mat(IRON, { metalness: 0.5, roughness: 0.4 }), rails));
     // a few cabs waiting on the far side of the railings
     for (let i = 0; i < 3; i++) {
-      const cab = friendsVehicle(r);
+      const cab = cafeVehicle(r);
       cab.position.set((r() - 0.5) * sw * 0.6, 0.08, sd / 2 + 6 + r() * 4);
       cab.rotation.y = Math.PI;
       group.add(cab);
@@ -237,7 +237,7 @@ export default {
   },
 
   // a yellow cab 6 times out of 10, a sedan otherwise. Faces +z.
-  vehicle: (r) => friendsVehicle(r),
+  vehicle: (r) => cafeVehicle(r),
 
   // the café: a brick corner with a warm front window, a striped awning, a couch, an armchair and a
   // coffee table. The steam of the cups rises over the table.
@@ -400,7 +400,7 @@ export default {
 };
 
 // a cab (6 out of 10) or a sedan, facing +z, with its origin on the ground
-function friendsVehicle(r) {
+function cafeVehicle(r) {
   const g = new THREE.Group();
   const cab = r() < 0.6;
   const paint = cab ? CAB : pick(CARS, r);

@@ -1,4 +1,4 @@
-// "Tron grid" style: a black world drawn with light. Streets are lanes of cyan and orange, the ground is a
+// "Neon grid" style: a black world drawn with light. Streets are lanes of cyan and orange, the ground is a
 // grid, buildings are dark glass towers with a neon ring on every floor, agents' houses are program cubes,
 // the vehicles are light cycles and the edge of the city is a force field. Night all the time.
 import * as THREE from 'three';
@@ -37,8 +37,8 @@ function gridMat(repeat) {
 }
 let _grid = null;
 
-// Tron sky: a striped sun over the horizon and a field of stars
-function createTronSky() {
+// the sky: a striped sun over the horizon and a field of stars
+function createNeonSky() {
   const group = new THREE.Group();
   group.position.z = -4500;
   const r = rng(42);
@@ -72,14 +72,14 @@ function createTronSky() {
 }
 
 export default {
-  id: 'tron',
-  name: say('Tron grid'),
+  id: 'neon',
+  name: say('Neon grid'),
   icon: 'zap',
   css: 'radial-gradient(ellipse at 50% 110%, #07283a 0%, #02060c 55%, #000 100%)',
   lights: { hemi: [0x3a6a8a, 0x02060a, 0.3], rim: [CYAN, 0.6], sun: [0x88ccff, 0.5], exposure: 0.8 },
   bloom: [0.9, 0.45, 0.55], // high threshold: only the neon (intensity above 1) glows, the dark things do not
   fog: [VOID, 260, 900],
-  backdrop: createTronSky,
+  backdrop: createNeonSky,
   vehicleY: 0.12,
   hover: false,
   vehicleSpeed: 12,
