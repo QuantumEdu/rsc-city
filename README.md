@@ -427,7 +427,8 @@ localStorage.setItem('rsc-whip-text', 'Keep going, you are almost there')
 ```
 
 **Memory.** The panel under "Wasteland" shows what the city takes. If your computer is short of it, set **Neighbours: Few**. They
-weigh the most.
+weigh the most. The city slows down when you stop interacting with it and stops drawing in hidden tabs.
+**Light graphics** in the same panel reduces resolution, updates shadows less often and turns off glow. Your browser remembers it.
 
 <div align="right"><a href="#top">Back to top</a></div>
 

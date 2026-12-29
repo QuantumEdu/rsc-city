@@ -101,7 +101,7 @@ export function projectRoot(cwd) {
   const own = copyOf(cwd)?.main; // a working copy, wherever it is, belongs to its repository
   if (own) return keepRoot(cwd, asOpened(cwd, own));
   let root = null;
-  for (let cur = cwd; cur && cur !== '/' && cur !== HOME; cur = path.dirname(cur)) {
+  for (let cur = cwd; cur && cur !== HOME && cur !== path.dirname(cur); cur = path.dirname(cur)) { // the top is its own parent: '/' here, 'C:\\' on Windows
     if (fs.existsSync(path.join(cur, '.git'))) { root = cur; break; }
   }
   // no repository there any more, or one of another kind (a submodule, the copy of a bare one): the name of the folder says whose it is
@@ -532,11 +532,18 @@ async function scanAgy(now, fileCache) {
     if (now - st.mtimeMs > RULES.showWindowMs) return;
     const tail = await readTail(file), s = agyState(tail, now - st.mtimeMs), cwd = known || s.cwd;
     if (!known && s.cwd) cached.cwd = s.cwd;
+    // The CLI can leave the transcript at the tool call until you answer.
+    // Only a current summary can turn a running step into a permission request.
+    if (row?.waiting && !row.killed && row.at >= st.mtimeMs - 1000 && s.status === 'working' && s.pending) {
+      s.activity = 'Needs your permission'; // the flag is per conversation, not per tool
+      s.status = 'help';
+      s.pending = false;
+    }
     // its database knows that it stopped, when the log does not say so
     if (row?.killed && /^Needs your permission/.test(s.activity)) s.status = 'working';
     if (s.status === 'working' && (row?.killed || (row?.idle && row.at >= st.mtimeMs - 1000 && now - st.mtimeMs > 5000))) Object.assign(s, { status: 'idle', activity: 'Interrupted', pending: false });
     if (row?.parent) {
-      const waits = s.status === 'help' && /^Needs your permission/.test(s.activity) && !row.idle;
+      const waits = s.status === 'help' && /^Needs your permission/.test(s.activity) && (!row.idle || row.waiting);
       if (waits ? now - st.mtimeMs <= RULES.pendingToolMs : now - st.mtimeMs <= RULES.subagentLiveMs && s.status === 'working') subs.push({ parent: row.parent, id, nick: '', activity: s.activity, lastActivity: st.mtimeMs, waits });
       return;
     }

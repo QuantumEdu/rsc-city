@@ -5,6 +5,27 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.16.5 (2026-12-29)
+
+- A long line in the chat (a command, a path or a table) no longer pushes the skills and MCPs out of the window. Thanks to @Sermodi.
+
+## v0.16.4 (2026-12-29)
+
+- On Windows, the city no longer hangs when an agent works in a folder with no repository above it. Thanks to @xavierguich.
+
+## v0.16.3 (2026-12-29)
+
+- When you call an agent back from home, you can see the walk from the front door to the desk.
+
+## v0.16.2 (2026-12-29)
+
+- Antigravity agents now ask for your attention when a pending approval appears in their local summary before the chat log catches up.
+
+## v0.16.1 (2026-12-29)
+
+- The city draws fewer frames at rest and pauses drawing in hidden tabs. Messages keep arriving.
+- Turn on Light graphics in Memory to reduce the load on high-resolution screens.
+
 ## v0.16.0 (2026-12-26)
 
 You can attach pictures and files in the chat. Somebody who uses it asked for this in a YouTube comment.
