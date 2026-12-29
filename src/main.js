@@ -19,7 +19,8 @@ import { createCrew } from './crew.js';
 import { openTagEditor, closeTagEditor, setUsedTags } from './tags.js';
 import { createBasement, basementSize } from './basement.js';
 import { loadPeople } from './person.js';
-import { updateTweens, tween, ease, rng, hash } from './kit.js';
+import { frameClock } from './render-clock.js';
+import { updateTweens, tweening, tween, ease, rng, hash } from './kit.js';
 import { ROAD, P as LOT_STEP } from './city.js';
 import { createUI, agentName } from './ui.js';
 import { startDemo, held as demoHeld } from './demo.js';
@@ -40,7 +41,9 @@ const DEMO = params.has('demo');
 // ---------- scene ----------
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+let light = localStorage.getItem('rsc-light') === '1';
+const pixelRatio = () => Math.min(light ? 1.25 : 2, devicePixelRatio);
+renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.info.autoReset = false; // reset on every frame (frame): it also counts shadows and bloom
@@ -91,8 +94,9 @@ function resize() {
   camera.top = viewSize / 2;
   camera.bottom = -viewSize / 2;
   camera.updateProjectionMatrix();
+  if (renderer.getPixelRatio() !== pixelRatio()) renderer.setPixelRatio(pixelRatio());
   renderer.setSize(innerWidth, innerHeight);
-  composer.setPixelRatio(Math.min(2, devicePixelRatio));
+  composer.setPixelRatio(pixelRatio());
   composer.setSize(innerWidth, innerHeight);
   labels.setSize(innerWidth, innerHeight);
   play?.resize();
@@ -120,7 +124,13 @@ scene.add(rim);
 const sun = new THREE.DirectionalLight(...T.lights.sun);
 if (T.fog) scene.fog = new THREE.Fog(...T.fog);
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
+function setGraphics() {
+  bloom.enabled = !light;
+  sun.shadow.mapSize.setScalar(light ? 2048 : 4096);
+  sun.shadow.autoUpdate = !light;
+  sun.shadow.needsUpdate = true;
+}
+setGraphics();
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
@@ -219,7 +229,13 @@ document.body.appendChild(wastelandBtn);
 let forceRebuild = false;
 const PER_NEIGHBOR = 0.27 * 1048576; // measured (22/12): each animated neighbour adds ~0.27 MB of JavaScript; the graphics card shares its mesh
 createMemPanel({
-  renderer, scene, api, demo: DEMO,
+  renderer, scene, api, demo: DEMO, light,
+  onLight: (value) => {
+    light = value;
+    localStorage.setItem('rsc-light', light ? '1' : '0');
+    setGraphics();
+    resize();
+  },
   info: () => (city?.life ? { count: city.life.count, bytes: city.life.count * PER_NEIGHBOR } : null),
   onLife: () => {
     if (!lastState || play?.active) return;
@@ -960,11 +976,23 @@ function applyWindows() {
 
 // ---------- loop ----------
 const timer = new THREE.Timer();
-function frame() {
+const clock = frameClock();
+const wake = () => clock.touch(performance.now());
+for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'focus', 'resize']) {
+  window.addEventListener(event, wake, { passive: true, capture: true });
+}
+let skipShadow = false;
+function frame(now = performance.now()) {
   requestAnimationFrame(frame); // first of all: if something fails in a frame, the page goes on
+  if (!clock.draw(now, { hidden: document.hidden, focused: document.hasFocus(), play: play?.active, tween: tweening() })) return;
+  document.body.classList.toggle('resting', clock.resting);
+  if (light) {
+    sun.shadow.needsUpdate ||= !skipShadow;
+    skipShadow = !skipShadow;
+  }
   renderer.info.reset();
   timer.update();
-  const dt = Math.min(0.05, timer.getDelta());
+  const dt = Math.min(play?.active ? 0.05 : 0.1, timer.getDelta());
   const t = timer.getElapsed();
   updateTweens(dt);
   if (play?.active) play.update(dt, t); else controls.update();
