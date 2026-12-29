@@ -5,6 +5,75 @@ What each version of RSC City changes. Every version is a `vX.Y.Z` tag and a
 
 While it starts with 0, the middle number goes up with anything new or anything you have to change, and the last one with fixes.
 
+## v0.20.0 (2026-12-29)
+
+You can answer your agents from the phone. Thanks to @lbosch-del.
+
+**New**
+
+- **The chat takes the whole screen of the phone,** and the keyboard leaves the box and the Send button in view.
+- **Return adds a line** on a touch screen. To send, tap the button.
+- **A button opens the details of the agent:** its path, its actions, its skills and its MCPs.
+
+**Good to know**
+
+- The city still answers only on your computer. To reach it from the phone you need your own private way in, such as an SSH tunnel.
+
+## v0.19.0 (2026-12-29)
+
+- The chat shows the project next to the name of the agent, at the same size, so you see at a glance which one you are writing to. In a narrow window, the
+  buttons go under the names. Thanks to @heydjbcn.
+
+## v0.18.0 (2026-12-29)
+
+You can give a project the name you want in the city. Thanks to @Sermodi.
+
+**New**
+
+- **The pencil next to the name,** in the panel of the zone. Write another one, up to 40 characters, and you see it all over the city: the sign, the lists,
+  the board, the chat and the notifications.
+- **The folder does not change.** Leave the name empty, or press "Use the name of the folder", and that one comes back.
+
+## v0.17.0 (2026-12-29)
+
+What you write in the chat goes into the turn that is running. Thanks to @heydjbcn.
+
+**New**
+
+- **It no longer waits for the turn to end.** If Claude Code is open in a window and busy, your message goes in at its next step, like pressing Enter
+  in that window. It needs Claude Code 2.1.333 or later; an older one waits, as before.
+- **Cards still wait.** A card from the board is another job, so it goes in when the turn ends.
+
+**What you have to do**
+
+- The plugin of the city goes from 1.0.0 to 1.1.0. If you have the old one, the chat offers **Update**. Then type `/reload-plugins` in the windows
+  you already had open.
+
+## v0.16.6 (2026-12-29)
+
+- In the Projects window, the buttons of a card stay inside it, long names wrap, and the header fits in a narrow window. Thanks to @heydjbcn.
+
+## v0.16.5 (2026-12-29)
+
+- A long line in the chat (a command, a path or a table) no longer pushes the skills and MCPs out of the window. Thanks to @Sermodi.
+
+## v0.16.4 (2026-12-29)
+
+- On Windows, the city no longer hangs when an agent works in a folder with no repository above it. Thanks to @xavierguich.
+
+## v0.16.3 (2026-12-29)
+
+- When you call an agent back from home, you can see the walk from the front door to the desk.
+
+## v0.16.2 (2026-12-29)
+
+- Antigravity agents now ask for your attention when a pending approval appears in their local summary before the chat log catches up.
+
+## v0.16.1 (2026-12-29)
+
+- The city draws fewer frames at rest and pauses drawing in hidden tabs. Messages keep arriving.
+- Turn on Light graphics in Memory to reduce the load on high-resolution screens.
+
 ## v0.16.0 (2026-12-26)
 
 You can attach pictures and files in the chat. Somebody who uses it asked for this in a YouTube comment.

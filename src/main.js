@@ -16,10 +16,11 @@ import { tickScreens } from './hq/desks.js';
 import { openBoardModal, refreshBoard } from './board.js';
 import { drawBoard, boardKey } from './tasks.js';
 import { createCrew } from './crew.js';
-import { openTagEditor, closeTagEditor, setUsedTags } from './tags.js';
+import { openTagEditor, openNameEditor, closeTagEditor, setUsedTags } from './tags.js';
 import { createBasement, basementSize } from './basement.js';
 import { loadPeople } from './person.js';
-import { updateTweens, tween, ease, rng, hash } from './kit.js';
+import { frameClock } from './render-clock.js';
+import { updateTweens, tweening, tween, ease, rng, hash } from './kit.js';
 import { ROAD, P as LOT_STEP } from './city.js';
 import { createUI, agentName } from './ui.js';
 import { startDemo, held as demoHeld } from './demo.js';
@@ -40,7 +41,9 @@ const DEMO = params.has('demo');
 // ---------- scene ----------
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+let light = localStorage.getItem('rsc-light') === '1';
+const pixelRatio = () => Math.min(light ? 1.25 : 2, devicePixelRatio);
+renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.info.autoReset = false; // reset on every frame (frame): it also counts shadows and bloom
@@ -91,8 +94,9 @@ function resize() {
   camera.top = viewSize / 2;
   camera.bottom = -viewSize / 2;
   camera.updateProjectionMatrix();
+  if (renderer.getPixelRatio() !== pixelRatio()) renderer.setPixelRatio(pixelRatio());
   renderer.setSize(innerWidth, innerHeight);
-  composer.setPixelRatio(Math.min(2, devicePixelRatio));
+  composer.setPixelRatio(pixelRatio());
   composer.setSize(innerWidth, innerHeight);
   labels.setSize(innerWidth, innerHeight);
   play?.resize();
@@ -120,7 +124,13 @@ scene.add(rim);
 const sun = new THREE.DirectionalLight(...T.lights.sun);
 if (T.fog) scene.fog = new THREE.Fog(...T.fog);
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
+function setGraphics() {
+  bloom.enabled = !light;
+  sun.shadow.mapSize.setScalar(light ? 2048 : 4096);
+  sun.shadow.autoUpdate = !light;
+  sun.shadow.needsUpdate = true;
+}
+setGraphics();
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
@@ -147,6 +157,11 @@ let hq = null; // the HQ: every project in one building
 const zones = new Map(); // projectId → { zone, tag, basement, graphData }
 let crew = null; // the agents: desk, café, court, home
 const tagsNow = new Map(); // tags just changed, before the server confirms them
+const namesNow = new Map(); // and names of projects
+const named = (p) => {
+  if (namesNow.get(p.id) === p.name) namesNow.delete(p.id); // confirmed: from here on the server says it
+  return namesNow.has(p.id) ? { ...p, name: namesNow.get(p.id) } : p;
+};
 let lastState = null;
 let lastRaw = null;
 // what the user has just done, before the session files confirm it
@@ -173,6 +188,7 @@ const ui = createUI({
   onOpen: (id) => enterZone(id),
   onClose: () => exitZone(),
   onTag: (id, anchor) => editTag(id, anchor),
+  onName: (id, anchor) => editName(id, anchor),
   onArea: (k) => focusArea(k),
   onBoard: () => openBoard(openId),
   where: (id) => crew?.where(id) || '',
@@ -219,7 +235,13 @@ document.body.appendChild(wastelandBtn);
 let forceRebuild = false;
 const PER_NEIGHBOR = 0.27 * 1048576; // measured (22/12): each animated neighbour adds ~0.27 MB of JavaScript; the graphics card shares its mesh
 createMemPanel({
-  renderer, scene, api, demo: DEMO,
+  renderer, scene, api, demo: DEMO, light,
+  onLight: (value) => {
+    light = value;
+    localStorage.setItem('rsc-light', light ? '1' : '0');
+    setGraphics();
+    resize();
+  },
   info: () => (city?.life ? { count: city.life.count, bytes: city.life.count * PER_NEIGHBOR } : null),
   onLife: () => {
     if (!lastState || play?.active) return;
@@ -244,7 +266,7 @@ function applyOverrides(state) {
     ...state,
     hiddenCount: state.projects.filter((p) => hiddenProjects.has(p.id)).length,
     projects: state.projects.filter((p) => !hiddenProjects.has(p.id)).map((p) => ({
-      ...p,
+      ...named(p),
       agents: p.agents.filter((a) => !deleted.has(a.id)).map((a) => {
         if (tagsNow.has(a.id)) a = { ...a, tag: tagsNow.get(a.id) };
         if (talking.has(a.id)) return { ...a, status: 'working', activity: say('Talking to you'), idleMs: 0 };
@@ -327,6 +349,24 @@ function editTag(id, anchor, done) {
       if (DEMO) return;
       try { await api('/api/agent/tag', { provider: f.agent.provider, id: f.agent.id, tag }); }
       catch (err) { ui.toast(say('I could not save the tag: {why}', { why: err.message || err }), 'help'); tagsNow.set(f.agent.id, old); refreshView(); done?.(old); }
+    },
+  });
+}
+
+// what a project is called: kept on the server too. The sign of its zone is drawn when the HQ is built
+function editName(id, anchor) {
+  const p = lastState?.projects.find((x) => x.id === id);
+  if (!p) return;
+  const folder = p.folder || p.path.split(/[\\/]/).pop();
+  const show = (name) => { namesNow.set(id, name); lastState = applyOverrides(lastRaw); reconcile({ ...lastState, filterChanged: true }, false); };
+  openNameEditor(anchor, {
+    value: p.name, folder,
+    onSave: async (name) => {
+      if ((name || folder) === p.name) return;
+      show(name || folder);
+      if (DEMO) return;
+      try { await api('/api/project/name', { project: p.path, name }); }
+      catch (err) { ui.toast(say('I could not save the name: {why}', { why: err.message || err }), 'help'); show(p.name); }
     },
   });
 }
@@ -472,7 +512,7 @@ function summon(id, andOpen) {
 
 function showProjects() {
   if (!lastState) return;
-  openProjectsModal(lastRaw, { demo: DEMO, hidden: hiddenProjects, onToggle: (ids, hide) => setProjectHidden(ids, hide), onGo: (id) => enterZone(id), onNewAgent: (p) => newAgent(p), toast: (t, k) => ui.toast(t, k) });
+  openProjectsModal({ ...lastRaw, projects: lastRaw.projects.map(named) }, { demo: DEMO, hidden: hiddenProjects, onToggle: (ids, hide) => setProjectHidden(ids, hide), onGo: (id) => enterZone(id), onNewAgent: (p) => newAgent(p), toast: (t, k) => ui.toast(t, k) });
 }
 
 // what is removed from the city (old towers, props, the whole city when rebuilt) leaves the
@@ -960,11 +1000,23 @@ function applyWindows() {
 
 // ---------- loop ----------
 const timer = new THREE.Timer();
-function frame() {
+const clock = frameClock();
+const wake = () => clock.touch(performance.now());
+for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'focus', 'resize']) {
+  window.addEventListener(event, wake, { passive: true, capture: true });
+}
+let skipShadow = false;
+function frame(now = performance.now()) {
   requestAnimationFrame(frame); // first of all: if something fails in a frame, the page goes on
+  if (!clock.draw(now, { hidden: document.hidden, focused: document.hasFocus(), play: play?.active, tween: tweening() })) return;
+  document.body.classList.toggle('resting', clock.resting);
+  if (light) {
+    sun.shadow.needsUpdate ||= !skipShadow;
+    skipShadow = !skipShadow;
+  }
   renderer.info.reset();
   timer.update();
-  const dt = Math.min(0.05, timer.getDelta());
+  const dt = Math.min(play?.active ? 0.05 : 0.1, timer.getDelta());
   const t = timer.getElapsed();
   updateTweens(dt);
   if (play?.active) play.update(dt, t); else controls.update();

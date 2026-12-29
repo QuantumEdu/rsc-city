@@ -72,10 +72,21 @@ async function quiet(file) {
   return b[18] !== 2 || (!!stat(file + '-wal') && !!stat(file + '-shm'));
 }
 async function query(file, ours = false) { // ours: a copy, which can be written
-  const sql = `select ${COLUMNS} from conversation_summaries`, Db = await sqlite();
-  if (Db) { const db = new Db(file, { readOnly: true }); try { return db.prepare(sql).all(); } finally { db.close(); } }
-  const out = await new Promise((ok, ko) => { execFile('sqlite3', [...(ours ? [] : ['-readonly']), '-json', file, sql], { timeout: 4000, maxBuffer: 32e6 }, (e, o) => (e ? ko(e) : ok(o))).stdin?.end(); });
-  return out.trim() ? JSON.parse(out) : [];
+  const Db = await sqlite();
+  const db = Db && new Db(file, { readOnly: !ours });
+  // Older versions lack the flag. Select only the columns we use: raw_summary can be large.
+  const readRows = async (columns) => {
+    const sql = `select ${columns} from conversation_summaries`;
+    if (db) return db.prepare(sql).all();
+    const out = await new Promise((ok, ko) => { execFile('sqlite3', [...(ours ? [] : ['-readonly']), '-json', file, sql], { timeout: 4000, maxBuffer: 32e6 }, (e, o) => (e ? ko(e) : ok(o))).stdin?.end(); });
+    return out.trim() ? JSON.parse(out) : [];
+  };
+  try {
+    return await readRows(COLUMNS + ', has_waiting_steps');
+  } catch (err) {
+    if (!/no such column: has_waiting_steps/i.test(err.message)) throw err;
+    return await readRows(COLUMNS);
+  } finally { db?.close(); }
 }
 export function foldersOf(uris) {
   let l = null;
@@ -96,12 +107,12 @@ async function rowsOf(house) {
       const copy = path.join(tmp, 'c.db');
       await fsp.copyFile(file, copy);
       if (wal) await fsp.copyFile(file + '-wal', copy + '-wal');
-      if (Sqlite) { const db = new Sqlite(copy); try { list = db.prepare(`select ${COLUMNS} from conversation_summaries`).all(); } finally { db.close(); } } else list = await query(copy, true);
+      list = await query(copy, true);
     } catch { /* no way to read it: the logs still say something */ } finally { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); }
   }
   const rows = list ? new Map(list.map((r) => [r.conversation_id, {
     title: String(r.title || ''), folders: foldersOf(r.workspace_uris), parent: r.parent_conversation_id || '', killed: !!Number(r.killed),
-    idle: /_IDLE$/.test(r.status) && !Number(r.not_fully_idle), at: Date.parse(String(r.last_modified_time).replace(' ', 'T')) || 0,
+    waiting: !!Number(r.has_waiting_steps), idle: /_IDLE$/.test(r.status) && !Number(r.not_fully_idle), at: Date.parse(String(r.last_modified_time).replace(' ', 'T')) || 0,
   }])) : had?.rows || new Map();
   read.set(house, { stamp, rows });
   return rows;

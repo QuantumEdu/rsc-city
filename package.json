@@ -1,17 +1,15 @@
 {
   "name": "rsc-city",
-  "version": "0.16.0",
+  "version": "0.20.0",
   "description": "A 3D headquarters where you watch your Claude Code, Codex and Antigravity agents work, on your own computer: one zone per project, a café, a basketball court, a skatepark and a helipad.",
   "news": {
     "en": [
-      "Attach pictures and files in the chat: press the clip, drop them on the window or paste a screenshot.",
-      "They reach Claude Code, Codex and Antigravity, and you see them in the conversation.",
-      "Up to 10 in each message, 50 MB each. The copy stays on your computer and is deleted after 30 days."
+      "Answer your agents from the phone: the chat takes the whole screen and the keyboard leaves the Send button in view.",
+      "On a touch screen, Return adds a line and you send with the button."
     ],
     "es": [
-      "Adjunta imágenes y archivos en el chat: pulsa el clip, suéltalos en la ventana o pega una captura.",
-      "Llegan a Claude Code, Codex y Antigravity, y los ves en la conversación.",
-      "Hasta 10 en cada mensaje, de 50 MB cada uno. La copia se queda en tu ordenador y se borra a los 30 días."
+      "Responde a tus agentes desde el móvil: el chat ocupa toda la pantalla y el teclado deja a la vista el botón Enviar.",
+      "En una pantalla táctil, Intro añade una línea y se envía con el botón."
     ]
   },
   "type": "module",
